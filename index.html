@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1f3312">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Horta Brava — defenda seu quintal dos zumbis! Jogo de defesa de rotas para celular e navegador.">
+<title>Horta Brava</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="1280" height="720" aria-label="Horta Brava"></canvas></div>
+<div id="rotate" class="hidden" role="dialog" aria-live="polite">
+  <div class="rot-box">
+    <div class="rot-phone"><div class="rot-screen"></div></div>
+    <p class="rot-title">Gire o celular para jogar</p>
+    <p class="rot-sub">Horta Brava foi feita para a tela deitada.</p>
+    <button id="rotate-btn" type="button">Jogar assim mesmo</button>
+  </div>
+</div>
+<noscript><p style="color:#fff;font:18px sans-serif;text-align:center;margin-top:40vh">Ative o JavaScript para jogar Horta Brava.</p></noscript>
+<!-- ordem de carga: ver docs/ARCHITECTURE.md §1 -->
+<script src="js/core/config.js"></script>
+<script src="js/core/util.js"></script>
+<script src="js/core/art.js"></script>
+<script src="js/core/save.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/core/input.js"></script>
+<script src="js/core/engine.js"></script>
+<script src="js/ui/widgets.js"></script>
+<script src="js/game/fx.js"></script>
+<script src="js/game/waves.js"></script>
+<script src="js/game/battle.js"></script>
+<script src="js/content/plants.js"></script>
+<script src="js/content/zombies.js"></script>
+<script src="js/content/levels.js"></script>
+<script src="js/ui/scenes.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
