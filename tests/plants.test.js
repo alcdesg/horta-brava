@@ -249,7 +249,7 @@ function installHelpers() {
       T.step(2.05);
       return { c: c.hp, m: m.hp, far: far.hp, self: b.hp };
     });
-    check(r.c === 1040 && r.m === 140, 'cura 40 a cada 2 s nas 8 casas vizinhas (' + r.c + ', ' + r.m + ')');
+    check(r.c === 1060 && r.m === 160, 'cura 60 a cada 2 s nas 8 casas vizinhas (' + r.c + ', ' + r.m + ')');
     check(r.far === 100 && r.self === 200, 'não cura fora do alcance nem a si mesma');
   }
 
@@ -262,8 +262,8 @@ function installHelpers() {
       T.step(2.2);
       return { hp: z.hp, sh: z.shield, n: n.hp };
     });
-    check(r.hp === 160 && r.sh === 800, 'pedaço em arco causa 40 por cima do escudo');
-    check(r.n === 185, 'respingo de 15 no vizinho (' + r.n + ')');
+    check(r.hp === 145 && r.sh === 800, 'pedaço em arco causa 55 por cima do escudo');
+    check(r.n === 180, 'respingo de 20 no vizinho (' + r.n + ')');
     const u = await ev(() => {
       const g = T.fresh(); T.place('abacaxi', 2, 1);
       const z = T.z('comum', 2, T.colX(6)); z.speed = 0; z.umbrella = true;

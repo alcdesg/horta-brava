@@ -869,7 +869,7 @@
   HB.PLANTS.babosa = {
     id: 'babosa', name: 'Babosa-Curandeira', cost: 125, recharge: 20, hp: 400,
     desc: 'Enfermeira dedicada da horta. Seu gel fresquinho fecha mordidas e rachaduras das plantas vizinhas.',
-    stats: 'Cura 40 de vida a cada 2 s · 8 casas vizinhas',
+    stats: 'Cura 60 de vida a cada 2 s · 8 casas vizinhas',
     special: 'Não cura a si mesma',
     init: function (p) { p.data.tick = 2; p.data.glow = 0; p.data.nb = []; },
     update: function (p, dt, g) {
@@ -882,7 +882,7 @@
       for (var i = 0; i < nb.length; i++) {
         var q = nb[i];
         if (q.def.instant) continue;
-        var h = g.healPlant(q, 40);
+        var h = g.healPlant(q, 60);
         if (h > 0) {
           healed++;
           HB.fx.burst(q.x, q.y - 50, { count: 5, colors: ['#9dff8a', '#e6ffd8'], shape: 'star', speed: [30, 90], life: [0.4, 0.7], size: [4, 7], gravity: -60 });
@@ -935,7 +935,7 @@
   HB.PLANTS.abacaxi = {
     id: 'abacaxi', name: 'Abacaxi-Catapulta', cost: 200, recharge: 7.5, hp: 300,
     desc: 'Com a coroa transformada em catapulta, arremessa pedaços suculentos por cima de escudos e obstáculos.',
-    stats: 'Dano: 40 + 15 de respingo (raio ~70) · Cadência: 3 s',
+    stats: 'Dano: 55 + 20 de respingo (raio ~70) · Cadência: 3 s',
     special: 'Tiro em arco: passa por cima de escudos · Guarda-chuva bloqueia', cardScale: 0.92,
     bounds: { x: -70, y: -150, w: 140, h: 168 },
     init: function (p, g) { p.data.cd = firstDelay(g); p.data.throwT = 9; },
@@ -948,7 +948,7 @@
       var z = g.firstZombieInRow(p.row, p.x);
       if (!z) return;
       d.cd = ABACAXI_RATE; d.throwT = 0; p.kick = 0.6;
-      g.shoot({ kind: 'lobbed', x: p.x + 18, y: p.y - 118, target: z, damage: 40, splash: { radius: 70, damage: 15 },
+      g.shoot({ kind: 'lobbed', x: p.x + 18, y: p.y - 118, target: z, damage: 55, splash: { radius: 70, damage: 20 },
         sprite: 'pineChunk', r: 10, flight: 0.85 + Math.min(0.35, (z.x - p.x) / 2400), arc: 150, spin: 7, source: p, color: '#ffd84a' });
       sfx(g, 'lob');
     },

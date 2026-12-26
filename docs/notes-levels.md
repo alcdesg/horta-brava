@@ -14,7 +14,7 @@ Arquivos: `js/content/levels.js`, `js/ui/scenes.js`, `tests/levels.test.js`. Nen
   depois; as primeiras ondas de cada fase são pequenas (economia de orvalho começa do zero); grandes hordas a cada ~5 ondas.
   Duração estimada sem adiantamento: 140–350 s (o teste imprime e confere 2,5–5 min).
 - Noite (mundo 2): `tombstones { count, minCol, maxCol }`, céu ×0,3 (padrão do core), hordas com `graves`.
-- Chuva (mundo 3): `skyDew: 0.8`. 3-3 é esteira; 3-6 tem o `reimomo` na 3ª onda (`delay: 24`, banner).
+- Chuva (mundo 3): `skyDew: 0.8`. 3-3 é esteira; 3-6 tem o `reimomo` logo depois da 1ª grande horda (onda 7, `delay: 22`, banner). Números finais em `docs/BALANCE.md`.
   A dica da 3-6 avisa que o Rei esmaga as colunas 7–8 ao chegar.
 - **Regra de estrelas** (mesma em todas): ★ vencer · ★★ não usar nenhum carrinho (`stats.mowersUsed === 0`) ·
   ★★★ sem carrinho **e** `stats.plantsLost <= maxLost` (0 no mundo 1; 1–4 nas fases com Mineiro/Brutamontes/chefe).

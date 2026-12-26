@@ -635,7 +635,7 @@
     id: 'panela', name: 'Zumbi Panela-de-Pressão', hp: 200, armor: 1100, speed: 1, weight: 4,
     desc: 'Saiu da cozinha com a panela de pressão na cabeça e o feijão ainda no fogo. Aguenta uma chuva de milho antes de amassar.',
     stats: 'Vida: 200 + panela 1100 · Velocidade: normal',
-    bounds: { x: -86, y: -232, w: 186, h: 250 },
+    bounds: { x: -86, y: -250, w: 186, h: 268 },
     look: { coat: '#b04a6a', pants: '#4a4a5a', shoe: '#6a3a4a', torso: decoApron, hat: hatPot, noHair: true },
     onArmorBreak: function (z, g) {
       var sc = z.data.sc || 1;
@@ -927,7 +927,7 @@
     id: 'guardachuva', name: 'Zumbi Guarda-Chuva', hp: 250, speed: 0.9, umbrella: true, weight: 3,
     desc: 'Nunca sai sem o guarda-chuva. Protege a si mesmo e os vizinhos de tudo que cai do céu, inclusive pedaços de abacaxi.',
     stats: 'Vida: 250 · Bloqueia projéteis em arco a até 1 casa · Velocidade: lenta',
-    bounds: { x: -110, y: -290, w: 210, h: 308 },
+    bounds: { x: -110, y: -330, w: 210, h: 348 },
     look: { coat: '#ffcf2a', pants: '#3a4a6a', boots: '#2f7fd0', shoe: '#2a6ab8', torso: decoRaincoat, coatExt: 20, pose: poseUmbrella, propF: umbrellaProp, freeArm: 'back' },
     update: function (z, dt) { if (z.data.blockT > 0) z.data.blockT -= dt; },
     onUmbrellaBlock: function (z, pr, g) {
@@ -1362,8 +1362,11 @@
     var d = z.data;
     d.thrown = true;
     var x0 = z.x - 10 * sc;
-    var tx = Math.max(grid.colX(0) - 10, z.x - 410);
-    if (x0 - tx < 90) tx = x0 - 90;
+    // alvo: ~300 px à frente, mas nunca antes da coluna 2 nem atrás da planta mais à esquerda da linha
+    // (senão o Mirim cai atrás de toda a defesa e só o carrinho o pega)
+    var minX = grid.colX(2), row = g.plantsInRow(z.row, []);
+    for (var i = 0; i < row.length; i++) if (!row[i].def.ground && !row[i].def.instant) { minX = Math.max(minX, row[i].x + 40); break; }
+    var tx = Math.min(x0 - 90, Math.max(z.x - 300, minX));
     var m = g.spawnZombie('mirim', z.row, { x: x0 });
     if (!m) return;
     m.state = 'fly'; m.untargetable = true; m.noBlock = true;
@@ -1537,11 +1540,11 @@
   }
 
   reg({
-    id: 'reimomo', name: 'Rei Momo Zumbi', hp: 12000, speed: 0.35, weight: 99, boss: true, big: true, noGen: true, noEat: true, noLaneChange: true,
+    id: 'reimomo', name: 'Rei Momo Zumbi', hp: 9000, speed: 0.25, weight: 99, boss: true, big: true, noGen: true, noEat: true, noLaneChange: true,
     mowerImmune: true, mowerDamage: 1500, w: 250, reach: 0, bite: 0, armLoss: false, headPop: false, customDeath: true, noVary: true,
     shadow: false, bounds: { x: -215, y: -345, w: 450, h: 600 },
     desc: 'O dono do carnaval zumbi chega num carro alegórico gigante. Invoca foliões, joga bombas de confete que atordoam plantas e esmaga tudo pela frente.',
-    stats: 'Vida: 12000 · Chefe · Invoca zumbis · Confete atordoa plantas · Imune a lentidão',
+    stats: 'Vida: 9000 · Chefe · Invoca zumbis · Confete atordoa plantas · Imune a lentidão',
     init: function (z, g) {
       var d = z.data;
       bossGuards(z);

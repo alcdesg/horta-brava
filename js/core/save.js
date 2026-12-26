@@ -24,15 +24,48 @@
   var data = defaults();
   var storageOk = false;
 
+  function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  /** corrige um save corrompido/editado à mão: tipos errados voltam ao padrão, nunca lança */
+  function sanitize(d) {
+    var def = defaults(), k;
+    if (!isObj(d)) return def;
+    if (!isObj(d.progress)) d.progress = def.progress;
+    if (!isObj(d.settings)) d.settings = def.settings;
+    var p = d.progress, s = d.settings;
+    var comp = {};
+    if (isObj(p.completed)) for (k in p.completed) { var n = parseInt(p.completed[k], 10); if (n > 0) comp[k] = Math.min(3, n); }
+    p.completed = comp;
+    var up = ['milho'];
+    if (Array.isArray(p.unlockedPlants)) p.unlockedPlants.forEach(function (id) { if (typeof id === 'string' && id && up.indexOf(id) < 0) up.push(id); });
+    p.unlockedPlants = up;
+    var seen = {};
+    if (isObj(p.seenZombies)) for (k in p.seenZombies) if (p.seenZombies[k]) seen[k] = true;
+    p.seenZombies = seen;
+    var best = Math.floor(+p.survivalBest);
+    p.survivalBest = isFinite(best) && best > 0 ? best : 0;
+    p.allUnlocked = p.allUnlocked === true;
+    for (k in s) if (k !== 'volume' && typeof s[k] !== 'boolean') { if (k in def.settings) s[k] = def.settings[k]; else delete s[k]; }
+    var vol = +s.volume;
+    s.volume = isFinite(vol) ? Math.max(0, Math.min(1, vol)) : def.settings.volume;
+    if (d.ui !== undefined && !isObj(d.ui)) d.ui = {};
+    if (d.ui && d.ui.lastSeeds !== undefined && !Array.isArray(d.ui.lastSeeds)) delete d.ui.lastSeeds;
+    d.v = 1;
+    return d;
+  }
+
   function load() {
+    var raw = null;
     try {
-      var raw = window.localStorage && window.localStorage.getItem(KEY);
-      storageOk = !!window.localStorage;
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        data = U.deepMerge(defaults(), parsed);
-      }
+      var ls = window.localStorage;
+      raw = ls ? ls.getItem(KEY) : null;
+      if (ls) { ls.setItem(KEY + '.t', '1'); ls.removeItem(KEY + '.t'); }   // escrita também precisa funcionar
+      storageOk = !!ls;
     } catch (e) { storageOk = false; }
+    if (!raw) return;
+    try {
+      var parsed = JSON.parse(raw);
+      if (isObj(parsed)) data = sanitize(U.deepMerge(defaults(), parsed));
+    } catch (e) { data = defaults(); }
   }
   function write() {
     try { if (window.localStorage) window.localStorage.setItem(KEY, JSON.stringify(data)); return true; }

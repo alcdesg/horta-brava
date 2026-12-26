@@ -24,6 +24,7 @@
     scene: null, sceneName: null, sceneParams: null,
     hidden: false,
     transitioning: false,
+    dprLimit: Infinity,      // reduzido automaticamente se o aparelho não aguentar (qualidade adaptativa)
     portraitDismissed: false
   };
 
@@ -80,7 +81,7 @@
     if (aw <= 0 || ah <= 0) { aw = window.innerWidth; ah = window.innerHeight; }
     var scale = Math.min(aw / CFG.W, ah / CFG.H);
     var cssW = Math.max(1, Math.floor(CFG.W * scale)), cssH = Math.max(1, Math.floor(CFG.H * scale));
-    var dpr = Math.min(window.devicePixelRatio || 1, CFG.MAX_DPR);
+    var dpr = Math.min(window.devicePixelRatio || 1, CFG.MAX_DPR, E.dprLimit);
     E.canvas.style.width = cssW + 'px'; E.canvas.style.height = cssH + 'px';
     var bw = Math.round(cssW * dpr), bh = Math.round(cssH * dpr);
     if (E.canvas.width !== bw || E.canvas.height !== bh) { E.canvas.width = bw; E.canvas.height = bh; }
@@ -132,6 +133,25 @@
     } catch (e) { }
   };
 
+  /* ---------------- qualidade adaptativa ----------------
+   * Se a maioria dos quadros de uma janela de ~2,5 s passar de 1/40 s, baixa a resolução interna
+   * do canvas um degrau (DPR 2 → 1,5 → 1,25 → 1). Nunca sobe de novo na mesma sessão (evita oscilar).
+   */
+  var perf = { n: 0, slow: 0, t: 0, cool: 3 };
+  function perfSample(dt) {
+    if (E.timeScale !== 1 || E.transitioning || dt > 1 || dt <= 0) return;
+    if (perf.cool > 0) { perf.cool -= dt; return; }
+    perf.n++; perf.t += dt; if (dt > 1 / 40) perf.slow++;
+    if (perf.t < 2.5) return;
+    var bad = perf.n >= 8 && perf.slow > perf.n * 0.6;
+    perf.n = perf.slow = perf.t = 0;
+    if (!bad || E.dpr <= 1) return;
+    E.dprLimit = E.dpr > 1.5 ? 1.5 : E.dpr > 1.25 ? 1.25 : 1;
+    perf.cool = 4;
+    resize();
+  }
+  E.perfState = function () { return { dpr: E.dpr, dprLimit: E.dprLimit, renderScale: E.renderScale }; };
+
   /* ---------------- loop ---------------- */
   function update(dt) {
     E.time += dt;
@@ -174,6 +194,7 @@
     fpsAcc += dtReal; fpsFrames++;
     if (fpsAcc >= 0.5) { E.fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
     if (E.hidden) return;
+    perfSample(dtReal);
     acc += dtReal * E.timeScale;
     var maxSteps = Math.ceil(0.25 / CFG.STEP * Math.max(1, E.timeScale));
     var steps = 0;

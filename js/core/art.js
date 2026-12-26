@@ -474,19 +474,39 @@
     for (var k in cache) if (!prefix || k.indexOf(prefix) === 0) delete cache[k];
   };
 
-  var scratch = null, sctx = null;
+  /* Pool de canvases auxiliares: cada chamada no mesmo quadro usa um canvas diferente. Reusar um único
+   * canvas logo depois de desenhá-lo no principal força o navegador a sincronizar/copiar (muito caro em
+   * GPU de celular quando vários zumbis piscam ao mesmo tempo). */
+  var SCRATCH_N = 12, scratchPool = [], scratchI = 0;
   /**
    * Desenha drawFn(ctx2) num canvas auxiliar e aplica tintas (ex.: flash branco, lentidão azul)
    * só sobre os pixels desenhados (source-atop). bounds em coords locais do ctx atual.
    * tints: array de [cor, alpha]. Usado pelo core para flash/lento/queimado.
+   * holder (opcional): objeto da entidade que guarda o próprio canvas. Com holder.reuse = true e o mesmo
+   * tamanho/escala, reaproveita o desenho anterior (só um drawImage) — o core usa isso para atualizar
+   * entidades tingidas a cada 2–3 quadros quando há muitas ao mesmo tempo.
    */
-  art.tinted = function (ctx, bx, by, bw, bh, tints, drawFn) {
+  art.tinted = function (ctx, bx, by, bw, bh, tints, drawFn, holder) {
     var s = 1;
     if (ctx.getTransform) { var m = ctx.getTransform(); s = Math.sqrt(m.a * m.a + m.b * m.b); }
     else if (HB.engine) s = HB.engine.renderScale;
     s = Math.min(s, 4);
     var w = Math.ceil(bw * s), h = Math.ceil(bh * s);
-    if (!scratch) { scratch = document.createElement('canvas'); sctx = scratch.getContext('2d'); }
+    var slot;
+    if (holder) {
+      if (holder.reuse && holder.cv && Math.abs(holder.s - s) < s * 0.08 && holder.bx === bx && holder.by === by && holder.bw === bw && holder.bh === bh) {
+        ctx.drawImage(holder.cv, 0, 0, holder.w, holder.h, bx, by, holder.w / holder.s, holder.h / holder.s);
+        return;
+      }
+      if (!holder.cv) { holder.cv = document.createElement('canvas'); holder.c = holder.cv.getContext('2d'); }
+      holder.w = w; holder.h = h; holder.s = s; holder.bx = bx; holder.by = by; holder.bw = bw; holder.bh = bh;
+      slot = holder;
+    } else {
+      slot = scratchPool[scratchI];
+      if (!slot) { var cv0 = document.createElement('canvas'); slot = scratchPool[scratchI] = { cv: cv0, c: cv0.getContext('2d') }; }
+      scratchI = (scratchI + 1) % SCRATCH_N;
+    }
+    var scratch = slot.cv, sctx = slot.c;
     if (scratch.width < w) scratch.width = w;
     if (scratch.height < h) scratch.height = h;
     sctx.setTransform(1, 0, 0, 1, 0, 0);

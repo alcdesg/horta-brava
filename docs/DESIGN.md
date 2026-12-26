@@ -73,7 +73,8 @@ tests/                     [qa]     testes Playwright / simulações headless
 - A planta **Orvalheira** produz gotas (25) a cada ~24 s (primeira após ~7 s).
 - Toque na gota para coletar (área de toque generosa, raio ~50). Gotas somem após ~10 s parado.
 - Configuração opcional **"Coleta automática"** (padrão desligado).
-- Orvalho inicial padrão: 50 (cada fase pode mudar).
+- Orvalho inicial padrão: 50 (cada fase pode mudar). Valores finais (ver `docs/BALANCE.md`): Mundo 1 = 50–75 (1-1: 150);
+  Mundo 2 (noite, céu ×0.3) = 150 (2-8: 175); Mundo 3 (chuva, céu ×0.8) = 150 (3-3 esteira: 0); Sobrevivência = 150.
 
 ## 5. Plantas (16)
 
@@ -92,8 +93,8 @@ plantar de novo. Dano base de um tiro simples = 20. Vida de planta comum = 300.
 | `roma` | Romã-Bomba | 150 | 50 | — | Instantânea: após 1 s explode em 3×3, 1800 dano. |
 | `dioneia` | Dioneia-Voraz | 150 | 7.5 | 300 | Devora o zumbi do tile à frente (alcance ~1.3 tile) instantaneamente; mastiga por 40 s (vulnerável). Contra Brutamontes/Chefe: mordida de 400 dano. |
 | `bambu` | Bambu-Lanceiro | 175 | 7.5 | 300 | Lança que atravessa todos os zumbis da linha (30 dano cada), a cada 2.2 s. Ignora escudo frontal. |
-| `babosa` | Babosa-Curandeira | 125 | 20 | 400 | Cura 40 de vida/2 s das plantas nas 8 casas vizinhas. |
-| `abacaxi` | Abacaxi-Catapulta | 200 | 7.5 | 300 | Arremessa pedaço em arco (40 dano + 15 respingo em raio ~70) a cada 3 s; passa por cima de escudos. |
+| `babosa` | Babosa-Curandeira | 125 | 20 | 400 | Cura 60 de vida/2 s das plantas nas 8 casas vizinhas. |
+| `abacaxi` | Abacaxi-Catapulta | 200 | 7.5 | 300 | Arremessa pedaço em arco (55 dano + 20 respingo em raio ~70) a cada 3 s; passa por cima de escudos. |
 | `pimenta` | Pimenta-Labareda | 125 | 50 | — | Instantânea: incendeia a linha inteira, 1800 dano em todos os zumbis da linha. |
 | `caju` | Caju-Relâmpago | 250 | 7.5 | 300 | Raio em cadeia a cada 2.5 s: 40 dano no primeiro e salta para até 3 zumbis próximos (−25% por salto). |
 | `jabuticaba` | Jabuticaba-Metralha | 250 | 7.5 | 300 | Rajada de 4 bolinhas (15 dano cada) a cada 1.5 s. |
@@ -119,7 +120,7 @@ Velocidade base ≈ 1 tile a cada 5 s (~22 px/s). Mordida padrão: 100 dano/s.
 | `bombeiro` | Zumbi Mineiro-Dinamite | 300 | 1.0× | 4 | Ao alcançar uma planta, acende pavio (2 s) e explode destruindo a planta (1 tile). Morrer antes = sem explosão. |
 | `curandeiro` | Zumbi Benzedeiro | 300 | 0.8× | 4 | Fica para trás e cura 30 de vida a cada 2 s dos zumbis em raio ~1.5 tile (inclusive ele). |
 | `brutamontes` | Zumbi Brutamontes | 3000 | 0.7× | 10 | Esmaga a planta com um golpe de marreta (1.2 s de animação). Ao chegar a 50% de vida, arremessa um zumbi pequeno para dentro do gramado. |
-| `reimomo` | Rei Momo Zumbi (chefe) | 12000 | 0.35× | — | Chefe da fase final: carro alegórico enorme ocupando a direita; invoca zumbis, atira confetes que atordoam plantas; barra de vida própria. |
+| `reimomo` | Rei Momo Zumbi (chefe) | 9000 | 0.25× | — | Chefe da fase final: carro alegórico enorme ocupando a direita; invoca zumbis, atira confetes que atordoam plantas; barra de vida própria. |
 
 Efeitos de status comuns (implementados no core): **lento** (velocidade e mordida ×0.5, tinta azul),
 **atordoado/congelado** (para), **flash branco** ao levar dano, pedaços caindo ao perder armadura,

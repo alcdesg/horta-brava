@@ -12,6 +12,7 @@
   var PLANT_BOUNDS = { x: -64, y: -132, w: 128, h: 150 };
   var ZOMBIE_BOUNDS = { x: -80, y: -196, w: 160, h: 214 };
   var INTRO_T = 2.6;
+  var FLASH_BUDGET = 10;      // máx. de entidades piscando (flash branco isolado) por quadro — desempenho no celular
 
   function sfx(name, opts) { if (HB.audio) HB.audio.play(name, opts); }
 
@@ -409,10 +410,10 @@
     this.barEnd = HUD.cardX + Math.max(1, ids.length) * (HUD.cardW + HUD.cardGap);
     this.shovelRect = { x: this.barEnd + 4, y: HUD.cardY + 4, w: HUD.shovelW, h: HUD.cardH - 8 };
   };
-  /** level.conveyor = { plants: {id: peso}, interval: 4, max: 9, first: 1.5 } */
+  /** level.conveyor = { plants: {id: peso}, interval: 4, max: 9, first: 1.5, sequence: ['milho', ...], fastCount: 5, fastInterval: 2.6 } */
   B.setupConveyor = function (cfg) {
     var max = cfg.max || 9;
-    this.conveyor = { cfg: cfg, cards: [], t: cfg.first !== undefined ? cfg.first : 1.2, max: max, belt: 0 };
+    this.conveyor = { cfg: cfg, cards: [], t: cfg.first !== undefined ? cfg.first : 1.2, max: max, belt: 0, seqI: 0, drawn: 0 };
     this.barEnd = HUD.cardX + max * (HUD.cardW + HUD.cardGap);
     this.shovelRect = { x: this.barEnd + 4, y: HUD.cardY + 4, w: HUD.shovelW, h: HUD.cardH - 8 };
   };
@@ -977,7 +978,8 @@
     }
   };
   B.dewAt = function (x, y) {
-    var best = null, bd = CFG.DEW_RADIUS * CFG.DEW_RADIUS;
+    var rad = CFG.DEW_RADIUS * (HB.input && HB.input.isTouch() ? 1.2 : 1);   // dedo cobre mais que o mouse
+    var best = null, bd = rad * rad;
     for (var i = 0; i < this.dews.length; i++) {
       var d = this.dews[i];
       if (d.state === 'collect') continue;
@@ -1024,11 +1026,15 @@
   B.lose = function (z) {
     if (this.result !== 'playing') return;
     this.result = 'lost'; this.phase = 'lost'; this.endT = 0; this.invader = z;
+    this.stats.time = this.time;
     this.cancelSelection();
     sfx('lose');
     HB.fx.shake(10, 0.6);
     if (HB.audio) HB.audio.music(null);
-    if (this.level.survival) HB.save.setSurvivalBest(Math.max(0, this.director.index - 1));
+    if (this.level.survival) {
+      this.prevSurvivalBest = HB.save.progress().survivalBest || 0;   // recorde anterior (para "NOVO RECORDE!")
+      HB.save.setSurvivalBest(Math.max(0, this.director.index - 1));
+    }
     this.emit('lose', z);
   };
   B.computeStars = function () {
@@ -1062,7 +1068,8 @@
   B.resultParams = function () {
     return { levelId: this.level.id, won: this.result === 'won', stars: this.stars || 0, prevStars: this.prevStars || 0,
       reward: this.reward ? this.reward.plantId : null, newPlant: this.reward ? this.reward.newPlant : false,
-      stats: this.stats, survival: this.level.survival ? { waves: Math.max(0, this.director.index - (this.result === 'won' ? 0 : 1)) } : null,
+      stats: this.stats, survival: this.level.survival ? { waves: Math.max(0, this.director.index - (this.result === 'won' ? 0 : 1)),
+        prevBest: this.prevSurvivalBest !== undefined ? this.prevSurvivalBest : (HB.save.progress().survivalBest || 0) } : null,
       plants: this.cards.map(function (c) { return c.id; }) };
   };
   B.leave = function (scene, params) {
@@ -1198,9 +1205,15 @@
     cv.belt += dt * 40;
     cv.t -= dt;
     if (cv.t <= 0 && cv.cards.length < cv.max) {
-      var id = this.rng.weighted(cfg.plants || { milho: 1 });
+      // cfg.sequence: ordem fixa dos primeiros cartões (ids inexistentes são pulados); depois, sorteio por peso.
+      var id = null, seq = cfg.sequence;
+      while (seq && cv.seqI < seq.length && !id) { var cand = seq[cv.seqI++]; if (HB.PLANTS[cand]) id = cand; }
+      var rolled = this.rng.weighted(cfg.plants || { milho: 1 });   // sempre consome o rng (reprodutibilidade igual com/sem sequência)
+      if (!id) id = rolled;
       if (HB.PLANTS[id]) cv.cards.push({ def: HB.PLANTS[id], id: id, x: this.barEnd - HUD.cardW - HUD.cardGap, y: HUD.cardY, w: HUD.cardW, h: HUD.cardH, belt: true, born: 0 });
-      cv.t = cfg.interval || 4;
+      cv.drawn++;
+      // cfg.fastCount/fastInterval: os primeiros N cartões chegam mais rápido (montar a defesa)
+      cv.t = (cfg.fastCount && cv.drawn <= cfg.fastCount && cfg.fastInterval) || cfg.interval || 4;
     }
     var minX = HUD.cardX;
     for (var i = 0; i < cv.cards.length; i++) {
@@ -1270,10 +1283,15 @@
   };
   B.hitCard = function (x, y) {
     var list = this.conveyor ? this.conveyor.cards : this.cards;
-    for (var i = 0; i < list.length; i++) { var c = list[i]; if (x >= c.x - 2 && x <= c.x + c.w + 2 && y >= c.y - 4 && y <= c.y + c.h + 8) return c; }
+    // no toque a área desce até quase o gramado (y 132) e sobe até a borda da tela
+    var touch = HB.input && HB.input.isTouch(), top = touch ? 12 : 4, bot = touch ? 20 : 8;
+    for (var i = 0; i < list.length; i++) { var c = list[i]; if (x >= c.x - 2.5 && x <= c.x + c.w + 2.5 && y >= c.y - top && y <= c.y + c.h + bot) return c; }
     return null;
   };
-  B.hitShovel = function (x, y) { var r = this.shovelRect; return x >= r.x - 4 && x <= r.x + r.w + 4 && y >= r.y - 6 && y <= r.y + r.h + 8; };
+  B.hitShovel = function (x, y) {
+    var r = this.shovelRect, touch = HB.input && HB.input.isTouch();
+    return x >= r.x - (touch ? 6 : 4) && x <= r.x + r.w + (touch ? 12 : 4) && y >= r.y - (touch ? 16 : 6) && y <= r.y + r.h + (touch ? 22 : 8);
+  };
 
   B.pointerdown = function (p) {
     this.hoverX = p.x; this.hoverY = p.y;
@@ -1286,9 +1304,11 @@
       var d0 = this.dewAt(p.x, p.y); if (d0) this.collectDew(d0);
       return;
     }
-    var d = this.dewAt(p.x, p.y);
-    if (d) { this.collectDew(d); this.drag = { kind: 'swipe' }; return; }
     var c = this.hitCard(p.x, p.y);
+    // na barra de sementes o cartão/pá têm prioridade sobre uma gota que esteja passando por cima
+    var inBar = p.y <= HUD.barY + HUD.barH && (c || this.hitShovel(p.x, p.y));
+    var d = inBar ? null : this.dewAt(p.x, p.y);
+    if (d) { this.collectDew(d); this.drag = { kind: 'swipe' }; return; }
     if (c) {
       if (this.selected && this.selected.card === c) { this.cancelSelection(); return; }
       if (this.selectCard(c)) this.drag = { kind: 'select', startX: p.x, startY: p.y, dragging: false };
@@ -1359,6 +1379,8 @@
   /** desenha a batalha. opts.backdrop = só cenário + entidades (fundo da tela de resultado) */
   B.draw = function (ctx, opts) {
     var t = this.uiT, backdrop = opts && opts.backdrop;
+    this._flashBudget = FLASH_BUDGET;
+    this._tintPrev = this._tintN || 0; this._tintN = 0; this._drawFrame = HB.engine.frame;
     ctx.save();
     ctx.translate(HB.fx.shakeX, HB.fx.shakeY);
     var self = this;
@@ -1423,6 +1445,20 @@
     }
   };
 
+  /**
+   * Cache do desenho tingido por entidade. Com muitas entidades tingidas no quadro anterior (lentas, piscando),
+   * cada uma só é redesenhada a cada 2–3 quadros (escalonado pelo uid); nos outros reaproveita o canvas.
+   * Pausado: sempre reaproveita (nada se mexe).
+   */
+  B.tintHolder = function (e, tints) {
+    var hd = e._tint || (e._tint = {}), sig = '';
+    for (var i = 0; i < tints.length; i++) sig += tints[i][0];
+    this._tintN++;
+    var every = this._tintPrev > 8 ? 3 : this._tintPrev > 4 ? 2 : 1;
+    hd.reuse = hd.sig === sig && (this.paused || (every > 1 && (this._drawFrame + e.uid) % every !== 0));
+    hd.sig = sig;
+    return hd;
+  };
   B.drawPlant = function (ctx, p) {
     var def = p.def, self = this;
     ctx.save();
@@ -1433,11 +1469,11 @@
     var bob = def.noBob ? 0 : Math.sin(p.t * 2.6 + p.phase) * 0.022;
     ctx.scale(sc * (1 - bob * 0.5), sc * (1 + bob));
     var tints = null;
-    if (p.flash > 0) tints = [['#ffffff', Math.min(0.65, p.flash * 5)]];
-    if (p.stunT > 0) (tints = tints || []).push(['#ffe66a', 0.35]);
+    if (p.stunT > 0) tints = [['#ffe66a', 0.35]];
+    if (p.flash > 0 && (tints || this._flashBudget-- > 0)) (tints = tints || []).push(['#ffffff', Math.min(0.65, p.flash * 5)]);
     if (tints) {
       var b = def.bounds || PLANT_BOUNDS;
-      art.tinted(ctx, b.x, b.y, b.w, b.h, tints, function (c) { def.draw(c, p, self); });
+      art.tinted(ctx, b.x, b.y, b.w, b.h, tints, function (c) { def.draw(c, p, self); }, this.tintHolder(p, tints));
     } else def.draw(ctx, p, this);
     ctx.restore();
   };
@@ -1460,17 +1496,19 @@
     }
     ctx.globalAlpha *= U.clamp(alpha, 0, 1);
     var tints = null;
-    if (z.dying && z.deathKind === 'ash') tints = [['#1c1712', 0.9]];
+    if (z.dying && def.customDeath) tints = null;     // morte desenhada pela própria def (pode sair dos bounds)
+    else if (z.dying && z.deathKind === 'ash') tints = [['#1c1712', 0.9]];
     else {
       if (z.freezeT > 0) tints = [['#bfe8ff', 0.55]];
       else if (z.slowT > 0) tints = [['#4fa8ff', 0.38]];
       if (z.burnT > 0) (tints = tints || []).push(['#ff6a1e', 0.3]);
       if (z.stunT > 0 && z.freezeT <= 0) (tints = tints || []).push(['#ffe66a', 0.25]);
-      if (z.flash > 0) (tints = tints || []).push(['#ffffff', Math.min(0.6, z.flash * 5)]);
+      // flash branco: só gasta um desenho auxiliar extra se já houver tinta ou se ainda houver orçamento no quadro
+      if (z.flash > 0 && (tints || this._flashBudget-- > 0)) (tints = tints || []).push(['#ffffff', Math.min(0.6, z.flash * 5)]);
     }
     if (tints) {
       var b = def.bounds || ZOMBIE_BOUNDS;
-      art.tinted(ctx, b.x, b.y, b.w, b.h, tints, function (c) { def.draw(c, z, self); });
+      art.tinted(ctx, b.x, b.y, b.w, b.h, tints, function (c) { def.draw(c, z, self); }, this.tintHolder(z, tints));
     } else def.draw(ctx, z, this);
     ctx.restore();
     if (z.stunT > 0 && !z.dying) { // estrelinhas girando
@@ -1556,6 +1594,16 @@
     ctx.globalAlpha = 1;
   };
 
+  var ffSprite = null;
+  /** brilho do vagalume pré-renderizado (evita um gradiente radial por vagalume a cada quadro) */
+  function fireflySprite() {
+    if (ffSprite) return ffSprite;
+    ffSprite = document.createElement('canvas'); ffSprite.width = ffSprite.height = 48;
+    var c = ffSprite.getContext('2d');
+    c.fillStyle = art.rad(c, 24, 24, 0, 24, 'rgba(230,255,140,0.9)', 'rgba(230,255,140,0)'); c.fillRect(0, 0, 48, 48);
+    art.circle(c, 24, 24, 4.4, '#f4ffc0', 0);
+    return ffSprite;
+  }
   B.drawWeather = function (ctx) {
     var t = this.time, i;
     if (this.theme === 'rain') {
@@ -1573,9 +1621,7 @@
         var fx = 220 + ((i * 211 + Math.sin(t * 0.3 + i) * 120) % 980), fy = 170 + ((i * 97 + Math.cos(t * 0.4 + i * 2) * 60) % 500);
         var a = 0.4 + 0.6 * Math.max(0, Math.sin(t * 2 + i * 1.7));
         ctx.globalAlpha = a;
-        ctx.fillStyle = art.rad(ctx, fx, fy, 0, 12, 'rgba(230,255,140,0.9)', 'rgba(230,255,140,0)');
-        ctx.fillRect(fx - 12, fy - 12, 24, 24);
-        art.circle(ctx, fx, fy, 2.2, '#f4ffc0', 0);
+        ctx.drawImage(fireflySprite(), fx - 12, fy - 12, 24, 24);
       }
       ctx.globalAlpha = 1;
     }
@@ -1618,8 +1664,10 @@
     // item arrastado acompanhando o dedo
     if (this.selected && this.drag && this.drag.dragging && this.hoverX >= 0) {
       ctx.globalAlpha = 0.9;
-      if (this.selected.type === 'card') HB.drawPlantPreview(ctx, this.selected.card.def, this.hoverX, this.hoverY + 22, 0.8);
-      else art.icon(ctx, 'shovel', this.hoverX + 10, this.hoverY - 20, 64);
+      // no toque o item fica acima do dedo (senão o dedo esconde); o alvo continua sendo o ponto tocado
+      var lift = HB.input.isTouch() ? -52 : 0;
+      if (this.selected.type === 'card') HB.drawPlantPreview(ctx, this.selected.card.def, this.hoverX, this.hoverY + 22 + lift, 0.8);
+      else art.icon(ctx, 'shovel', this.hoverX + 10, this.hoverY - 20 + lift, 64);
       ctx.globalAlpha = 1;
     } else if (this.selected && this.selected.type === 'shovel' && this.hoverX >= 0 && HB.input.lastType === 'mouse') {
       art.icon(ctx, 'shovel', this.hoverX + 16, this.hoverY - 24, 56);

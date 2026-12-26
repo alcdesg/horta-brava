@@ -52,7 +52,7 @@ const errors = [];
   });
   defs.forEach(d => check(d.ok, `zumbi ${d.id} existe com name/desc/stats/draw/weight`));
   const tbl = Object.fromEntries(defs.map(d => [d.id, d]));
-  check(tbl.comum.hp === 200 && tbl.capacete.armor === 370 && tbl.panela.armor === 1100 && tbl.escudo.shield === 800 && tbl.brutamontes.hp === 3000 && tbl.reimomo.hp === 12000, 'vida/armadura/escudo conforme DESIGN §6');
+  check(tbl.comum.hp === 200 && tbl.capacete.armor === 370 && tbl.panela.armor === 1100 && tbl.escudo.shield === 800 && tbl.brutamontes.hp === 3000 && tbl.reimomo.hp === 9000, 'vida/armadura/escudo conforme DESIGN §6');
   check(tbl.comum.weight === 1 && tbl.capacete.weight === 2 && tbl.panela.weight === 4 && tbl.brutamontes.weight === 10, 'pesos do diretor conforme DESIGN');
 
   // pré-visualizações (game === null)

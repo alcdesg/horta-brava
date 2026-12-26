@@ -48,7 +48,7 @@ mastigar), `stink` (Cebola desvia zumbi). `produce` é tocado pelo core no `spaw
   Grande = `z.boss || def.boss || def.noEat || id === 'brutamontes' || id === 'reimomo'`.
 - **Caju**: carrega 0,35 s; 40 no primeiro zumbi da linha, depois salta para o zumbi mais próximo a ≤175 px
   (inclusive linhas vizinhas), ×0,75 por salto, até 4 alvos (`type:'lightning'`).
-- **Babosa**: a cada 2 s cura 40 nas 8 casas vizinhas (não a si mesma, não instantâneas).
+- **Babosa**: a cada 2 s cura 60 nas 8 casas vizinhas (não a si mesma, não instantâneas).
 - **Cebola** (`onBitten`): troca o zumbi para uma linha vizinha ativa (sorteio com `game.rng` se houver duas).
   Ignora zumbis com `boss`/`def.boss`/`def.noLaneChange`. Marca `z.data.onionRow`.
 - **Romã/Pimenta**: `instant`, pavio de 1 s; Romã = `explodeTiles(row, col, 1, 1800)`; Pimenta =

@@ -120,9 +120,23 @@
   }
   Button.prototype.isEnabled = function () { return typeof this.enabled === 'function' ? this.enabled() : this.enabled !== false; };
   Button.prototype.isVisible = function () { return typeof this.visible === 'function' ? this.visible() : this.visible !== false; };
+  /** folga da área de toque: 6 px; no toque cresce até o alvo ter ~46 px CSS (celulares pequenos), máx. 22 */
+  Button.prototype.hitPad = function () {
+    var pad = 6;
+    if (HB.input && HB.input.isTouch && HB.input.isTouch() && HB.engine && HB.engine.cssScale > 0) {
+      var want = 46 / HB.engine.cssScale;
+      pad = Math.max(6, Math.min(22, (want - Math.min(this.w, this.h)) / 2));
+    }
+    return pad;
+  };
   Button.prototype.contains = function (x, y) {
-    var pad = 6; // área de toque um pouco maior
+    var pad = this.hitPad();
     return x >= this.x - pad && x <= this.x + this.w + pad && y >= this.y - pad && y <= this.y + this.h + pad;
+  };
+  /** distância do ponto ao retângulo do botão (0 = dentro) */
+  Button.prototype.distTo = function (x, y) {
+    var dx = Math.max(this.x - x, 0, x - this.x - this.w), dy = Math.max(this.y - y, 0, y - this.y - this.h);
+    return Math.sqrt(dx * dx + dy * dy);
   };
   Button.prototype.pointer = function (type, p) {
     if (!this.isVisible()) return false;
@@ -191,6 +205,17 @@
   /** distribui evento aos botões (do último para o primeiro). Retorna true se algum consumiu. */
   ui.handle = function (buttons, type, p) {
     var used = false;
+    if (type === 'pointerdown') {
+      // com as áreas de toque ampliadas, dois botões vizinhos podem conter o ponto: vence o mais próximo
+      var best = null, bd = Infinity;
+      for (var k = buttons.length - 1; k >= 0; k--) {
+        var b = buttons[k];
+        if (!b.isVisible() || !b.contains(p.x, p.y)) continue;
+        var d = b.distTo(p.x, p.y);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return best ? best.pointer(type, p) : false;
+    }
     for (var i = buttons.length - 1; i >= 0; i--) {
       if (buttons[i].pointer(type, p)) { used = true; if (type !== 'pointermove') { if (type === 'pointerup') { for (var j = 0; j < buttons.length; j++) buttons[j].pressed = false; } break; } }
     }

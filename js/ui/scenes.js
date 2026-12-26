@@ -1043,7 +1043,7 @@
       this.checks = HB.levelStarChecks ? HB.levelStarChecks(this.lv, r.stats) : [true, false, false];
       this.texts = this.lv.starText || ['Vencer a fase', 'Não usar nenhum carrinho', 'Sem carrinho e sem perder plantas'];
       this.confetti = r.won ? new Confetti(60) : null;
-      var prevBest = HB.lastSurvivalBest || 0;
+      var prevBest = r.survival && typeof r.survival.prevBest === 'number' ? r.survival.prevBest : (HB.lastSurvivalBest || 0);
       this.waves = r.survival ? r.survival.waves : 0;
       this.record = this.isSurv && this.waves > prevBest;
       this.best = prog().survivalBest || 0;

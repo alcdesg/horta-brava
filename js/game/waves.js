@@ -58,6 +58,7 @@
     this.decay = d(cfg.decay, 0.95);
     this.earlyFraction = d(cfg.earlyFraction, 0.3);
     this.minGap = d(cfg.minGap, 6);
+    this.minSpawnGap = d(cfg.minSpawnGap, 8);   // piso (s) entre o último nascimento de uma onda e a próxima onda adiantada
     this.warnTime = d(cfg.warnTime, 4.5);
     this.spread = d(cfg.spread, 2);
     this.bigSpread = d(cfg.bigSpread, 5);
@@ -78,7 +79,7 @@
     this.timer = this.timerMax = this.firstDelay;
     this.curInterval = this.interval;
     this.queue = [];             // nascimentos pendentes {id,row,t,grave}
-    this.waveHp = 1; this.sinceWave = 0; this.warnT = 0; this.finalBannerT = -1;
+    this.waveHp = 1; this.sinceWave = 0; this.sinceSpawn = 0; this.warnT = 0; this.finalBannerT = -1;
   }
 
   WaveDirector.prototype.isBig = function (i) {
@@ -137,17 +138,21 @@
     for (i = this.queue.length - 1; i >= 0; i--) {
       var q = this.queue[i];
       q.t -= dt;
-      if (q.t <= 0) { this.queue.splice(i, 1); g.spawnZombie(q.id, q.row, { grave: q.grave }); }
+      if (q.t <= 0) { this.queue.splice(i, 1); g.spawnZombie(q.id, q.row, { grave: q.grave }); this.sinceSpawn = 0; }
     }
+    this.sinceSpawn += dt;
     if (this.state === 'done') return;
     if (this.index >= this.total) { if (!this.queue.length) this.state = 'done'; return; }
     this.sinceWave += dt;
 
     if (this.state === 'wait') {
       this.timer -= dt;
-      if (this.index > 0 && this.sinceWave >= this.minGap && this.queue.length === 0 && this.timer > 2.5 &&
+      // campo quase limpo: a próxima onda adianta, mas nunca antes de minSpawnGap s depois do último
+      // nascimento (evita duas grandes hordas empilhadas para quem limpa rápido)
+      var early = Math.max(2.5, this.minSpawnGap - this.sinceSpawn);
+      if (this.index > 0 && this.sinceWave >= this.minGap && this.queue.length === 0 && this.timer > early &&
           g.fieldHp() <= this.waveHp * this.earlyFraction) {
-        this.timer = 2.5; this.timerMax = Math.max(this.timerMax, 2.5);
+        this.timer = early; this.timerMax = Math.max(this.timerMax, early);
       }
       if (this.timer <= 0) {
         var w = this.getWave(this.index);

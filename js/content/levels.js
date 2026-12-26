@@ -216,9 +216,8 @@
   };
 
   /* ------------------------------------------------------------------
-   * Esteira da 3-3: sequência curada. A esteira do core sorteia por peso em cfg.plants; aqui,
-   * no passo em que o core vai colocar um cartão (cv.t - dt <= 0), trocamos cfg.plants por
-   * { próximoId: 1 } — o sorteio fica determinístico. Depois da sequência, volta aos pesos.
+   * Esteira da 3-3: sequência curada (conveyor.sequence do core); depois dela, sorteio por BELT_WEIGHTS.
+   * Ritmo: os 5 primeiros cartões a cada 2,6 s (montar a defesa), depois um a cada 9 s.
    * ------------------------------------------------------------------ */
   var BELT_SEQ = [
     'milho', 'milho', 'coco', 'milho', 'pinha', 'milho', 'milho', 'hortela', 'coco', 'roma',
@@ -228,36 +227,7 @@
   ];
   var BELT_WEIGHTS = { milho: 3, milhoduplo: 3, coco: 3, hortela: 2, roma: 2, pimenta: 2, bambu: 2, abacaxi: 2, cardo: 1,
     jabuticaba: 2, caju: 1, dioneia: 1, pinha: 1 };
-  function existing(map) {
-    var o = {}, any = false;
-    for (var k in map) if (HB.PLANTS && HB.PLANTS[k]) { o[k] = map[k]; any = true; }
-    return any ? o : { milho: 1 };
-  }
-  var BELT = {
-    tutorialStart: function (g) {
-      if (!g.conveyor) return;
-      var c = g.conveyor.cfg, own = {};
-      for (var k in c) own[k] = c[k];
-      g.conveyor.cfg = own;              // cópia: não altera a definição da fase
-      g.data.belt = 0;
-    },
-    tutorialUpdate: function (g, dt) {
-      var cv = g.conveyor;
-      if (!cv || g.phase !== 'play' || g.result !== 'playing') return;
-      if (cv.t - dt <= 0 && cv.cards.length < cv.max) {
-        var id = null;
-        while (g.data.belt < BELT_SEQ.length && !id) {
-          var cand = BELT_SEQ[g.data.belt++];
-          if (HB.PLANTS && HB.PLANTS[cand]) id = cand;
-        }
-        var o = {};
-        if (id) o[id] = 1; else o = existing(BELT_WEIGHTS);
-        cv.cfg.plants = o;
-        // ritmo: começa rápido (montar a defesa), depois um cartão a cada ~4,5 s
-        cv.cfg.interval = g.data.belt < 6 ? 2.6 : 4.4;
-      }
-    }
-  };
+
 
   /* ------------------------------------------------------------------
    * Fases
@@ -298,7 +268,7 @@
     intro: 'Os zumbis da obra ao lado acharam capacetes...', newZombie: 'capacete',
     tip: 'A Pinha-Mina demora para armar: plante-a antes do zumbi chegar!',
     waves: waves([w('comum'), w('comum*2'), w('capacete'), w('comum*2'), w('comum capacete'), w('comum*3'),
-      w('capacete comum*2'), big('comum*5 capacete*2')], { firstDelay: 22, interval: 25, flagZombie: null })
+      w('capacete comum'), big('comum*4 capacete*2')], { firstDelay: 22, interval: 25, flagZombie: null })
   });
 
   def('1-4', {
@@ -331,8 +301,8 @@
     title: 'Tampas e Tralhas', rows: 5, startDew: 75, choosePlants: true, reward: 'milhoduplo',
     intro: 'Os zumbis assaltaram as lixeiras da rua!', newZombie: 'escudo',
     tip: 'O Cardo-Espinhoso fere por baixo — escudos não protegem os pés!',
-    waves: waves([w('comum'), w('comum'), w('escudo'), w('comum capacete'), w('corredor comum'), w('escudo comum'), big('comum*4 escudo capacete'),
-      w('capacete corredor'), w('escudo comum*2'), w('capacete*2 comum'), w('corredor*2 escudo'), big('comum*6 escudo*2 capacete*2 corredor')],
+    waves: waves([w('comum'), w('comum'), w('escudo'), w('comum'), w('capacete comum'), w('corredor'), big('comum*4 escudo'),
+      w('capacete corredor'), w('escudo comum'), w('capacete comum'), w('corredor escudo'), big('comum*5 escudo*2 capacete')],
     { firstDelay: 28, interval: 25 })
   });
 
@@ -340,15 +310,15 @@
     title: 'Panelaço no Quintal', rows: 5, startDew: 75, choosePlants: true, reward: 'dioneia',
     intro: 'Último dia de sol. Os zumbis trouxeram panelas de pressão!', newZombie: 'panela',
     tip: 'Milho-Duplo atira em dobro. Junte vários numa linha contra a Panela!',
-    waves: waves([w('comum'), w('comum'), w('panela'), w('corredor'), w('escudo comum'), w('capacete comum'), big('comum*4 panela capacete'),
-      w('corredor*2'), w('panela comum'), w('escudo capacete'), w('comum*3 corredor'), w('panela capacete comum'),
-      big('comum*7 panela*2 escudo capacete*2 corredor*2')], { firstDelay: 28, interval: 25 })
+    waves: waves([w('comum'), w('comum'), w('panela'), w('corredor'), w('escudo'), w('capacete comum'), big('comum*4 panela'),
+      w('corredor comum'), w('panela'), w('escudo capacete'), w('comum*2 corredor'), w('panela comum'),
+      big('comum*6 panela*2 capacete corredor')], { firstDelay: 28, interval: 26 })
   });
 
   /* ===================== MUNDO 2 — Noite de Lua Cheia ===================== */
   // noite: orvalho do céu ×0.3 (padrão do core para o tema), lápides bloqueiam plantio, hordas com zumbis saindo das lápides
   def('2-1', {
-    title: 'Noite Sem Fim', rows: 5, startDew: 100, choosePlants: true, reward: 'bambu',
+    title: 'Noite Sem Fim', rows: 5, startDew: 150, choosePlants: true, reward: 'bambu',
     intro: 'Caiu a noite. Quase não há orvalho no céu... e há lápides no gramado.',
     tip: 'À noite cai pouco orvalho: plante várias Orvalheiras logo no começo!',
     tombstones: { count: 4, minCol: 5, maxCol: 8 },
@@ -358,145 +328,142 @@
   });
 
   def('2-2', {
-    title: 'Saltos no Escuro', rows: 5, startDew: 100, choosePlants: true, reward: 'babosa',
+    title: 'Saltos no Escuro', rows: 5, startDew: 150, choosePlants: true, reward: 'babosa',
     intro: 'Sombras saltando por cima das cercas...', newZombie: 'parkour',
     tip: 'O Bambu-Lanceiro atravessa todos os zumbis da linha — e ignora escudos!',
     tombstones: { count: 5, minCol: 5, maxCol: 8 },
-    waves: waves([w('comum'), w('comum'), w('parkour'), w('comum capacete'), w('parkour comum'), big('comum*4 parkour capacete', { graves: 1 }),
-      w('escudo comum'), w('parkour*2'), w('capacete corredor'), w('parkour comum capacete'),
-      big('comum*6 parkour*2 escudo capacete', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 27 })
+    waves: waves([w('comum'), w('comum'), w('parkour'), w('comum'), w('capacete comum'), big('comum*3 parkour capacete', { graves: 1 }),
+      w('escudo'), w('parkour comum'), w('capacete corredor'), w('parkour comum*2'),
+      big('comum*5 parkour*2 escudo capacete', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 27 })
   });
 
   def('2-3', {
-    title: 'Cemitério de Abóboras', rows: 5, startDew: 100, choosePlants: true, reward: 'abacaxi',
+    title: 'Cemitério de Abóboras', rows: 5, startDew: 150, choosePlants: true, reward: 'abacaxi',
     intro: 'Mais lápides brotaram. A Babosa cuida das feridas da horta.',
     tip: 'A Babosa-Curandeira cura as plantas vizinhas. Ponha-a atrás de uma barreira!',
     tombstones: { count: 7, minCol: 4, maxCol: 8 },
-    waves: waves([w('comum'), w('comum'), w('parkour'), w('capacete comum'), w('panela'), big('comum*4 capacete parkour', { graves: 1 }),
-      w('escudo comum'), w('corredor parkour'), w('panela comum'), w('capacete escudo'), w('parkour corredor comum'), w('panela capacete'),
-      big('comum*6 panela parkour*2 capacete*2', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 25 })
+    waves: waves([w('comum'), w('comum'), w('parkour'), w('capacete'), w('comum*2'), big('comum*3 capacete parkour', { graves: 1 }),
+      w('panela'), w('escudo'), w('corredor parkour'), w('panela'), w('capacete comum'),
+      big('comum*5 panela parkour capacete', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 26 })
   });
 
   def('2-4', {
-    title: 'Pavio Curto', rows: 5, startDew: 100, choosePlants: true, reward: 'pimenta', maxLost: 1,
+    title: 'Pavio Curto', rows: 5, startDew: 150, choosePlants: true, reward: 'pimenta', maxLost: 1,
     intro: 'Cheiro de pólvora no ar. Os mineiros acordaram!', newZombie: 'bombeiro',
     tip: 'O Abacaxi-Catapulta arremessa por cima de escudos e respinga nos vizinhos.',
     tombstones: { count: 6, minCol: 4, maxCol: 8 },
-    waves: waves([w('comum'), w('comum'), w('bombeiro'), w('capacete comum'), w('parkour comum'), big('comum*4 bombeiro capacete', { graves: 1 }),
-      w('escudo comum'), w('bombeiro comum'), w('panela corredor'), w('parkour capacete'), w('bombeiro escudo'), w('panela comum*2'),
-      big('comum*6 bombeiro*2 panela parkour capacete', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 25 })
+    waves: waves([w('comum'), w('comum'), w('bombeiro'), w('capacete'), w('comum*2'), big('comum*3 bombeiro capacete', { graves: 1 }),
+      w('escudo comum'), w('parkour'), w('bombeiro comum'), w('panela'), w('capacete parkour'), w('bombeiro escudo'),
+      big('comum*5 bombeiro*2 panela parkour', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 26 })
   });
 
   def('2-5', {
-    title: 'Garoa de Guarda-Chuvas', rows: 5, startDew: 100, choosePlants: true, reward: 'caju', maxLost: 1,
+    title: 'Garoa de Guarda-Chuvas', rows: 5, startDew: 150, choosePlants: true, reward: 'caju', maxLost: 1,
     intro: 'Previsão: zumbis com guarda-chuva e muita teimosia.', newZombie: 'guardachuva',
     tip: 'A Pimenta-Labareda queima uma linha inteira — e as lápides também!',
     tombstones: { count: 6, minCol: 4, maxCol: 8 },
-    waves: waves([w('comum'), w('comum'), w('guardachuva'), w('capacete comum'), w('escudo comum'), big('comum*4 guardachuva capacete', { graves: 1 }),
-      w('guardachuva comum'), w('bombeiro parkour'), w('panela capacete'), w('guardachuva escudo'), w('panela bombeiro'), w('capacete*2 guardachuva'),
-      big('comum*6 guardachuva*2 escudo panela bombeiro', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 25 })
+    waves: waves([w('comum'), w('comum'), w('guardachuva'), w('capacete comum'), w('escudo'), big('comum*3 guardachuva capacete', { graves: 1 }),
+      w('guardachuva comum'), w('bombeiro'), w('panela comum'), w('parkour guardachuva'), w('escudo capacete'), w('panela bombeiro'),
+      big('comum*5 guardachuva*2 escudo panela bombeiro', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 26 })
   });
 
   def('2-6', {
-    title: 'O Benzedeiro', rows: 5, startDew: 100, choosePlants: true, reward: 'cebola', maxLost: 1,
+    title: 'O Benzedeiro', rows: 5, startDew: 150, choosePlants: true, reward: 'cebola', maxLost: 1,
     intro: 'Um velho zumbi reza pelos outros... e eles se levantam de novo.', newZombie: 'curandeiro',
     tip: 'O Caju-Relâmpago salta entre zumbis próximos — perfeito contra grupos!',
     tombstones: { count: 7, minCol: 4, maxCol: 8 },
-    waves: waves([w('comum'), w('comum'), w('curandeiro comum'), w('capacete comum'), w('parkour escudo'), big('comum*4 curandeiro capacete', { graves: 1 }),
-      w('guardachuva comum'), w('bombeiro curandeiro'), w('panela comum'), w('curandeiro escudo'), w('parkour bombeiro'), w('panela guardachuva'),
-      big('comum*6 curandeiro*2 panela escudo bombeiro', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 25 })
+    waves: waves([w('comum'), w('comum'), w('curandeiro'), w('capacete'), w('parkour comum'), big('comum*3 curandeiro capacete', { graves: 1 }),
+      w('guardachuva comum'), w('escudo'), w('bombeiro comum'), w('panela'), w('curandeiro parkour'), w('panela guardachuva'),
+      big('comum*5 curandeiro*2 panela escudo', { graves: 2, graveIds: ['comum', 'capacete'] })], { firstDelay: 30, interval: 26 })
   });
 
   def('2-7', {
-    title: 'Neblina Fedida', rows: 5, startDew: 100, choosePlants: true, reward: 'jabuticaba', maxLost: 1,
+    title: 'Neblina Fedida', rows: 5, startDew: 150, choosePlants: true, reward: 'jabuticaba', maxLost: 1,
     intro: 'A Cebola-Fedida espanta zumbis para as linhas vizinhas. Use a seu favor!',
     tip: 'Uma Cebola-Fedida na frente desvia os zumbis para linhas mais fortes.',
     tombstones: { count: 8, minCol: 4, maxCol: 8 },
-    waves: waves([w('comum'), w('comum*2'), w('capacete corredor'), w('parkour comum'), w('panela escudo'), big('comum*5 curandeiro capacete parkour', { graves: 2 }),
-      w('bombeiro comum'), w('guardachuva comum*2'), w('panela curandeiro'), w('escudo parkour*2'), big('comum*6 panela bombeiro guardachuva*2', { graves: 2 }),
-      w('curandeiro capacete*2'), w('corredor*3 parkour'), w('panela escudo bombeiro'),
-      big('comum*8 panela*2 escudo parkour*2 curandeiro bombeiro', { graves: 3, graveIds: ['comum', 'capacete', 'panela'] })],
-    { firstDelay: 30, interval: 24 })
+    waves: waves([w('comum'), w('comum'), w('capacete'), w('corredor comum'), w('parkour'), big('comum*3 curandeiro capacete', { graves: 1 }),
+      w('bombeiro'), w('guardachuva comum'), w('panela'), w('escudo parkour'), big('comum*4 panela bombeiro guardachuva', { graves: 2 }),
+      w('curandeiro capacete'), w('corredor*2'), w('panela escudo'),
+      big('comum*5 panela escudo parkour curandeiro bombeiro', { graves: 2, graveIds: ['comum', 'capacete'] })],
+    { firstDelay: 30, interval: 25 })
   });
 
   def('2-8', {
-    title: 'Passos de Gigante', rows: 5, startDew: 125, choosePlants: true, reward: null, maxLost: 2,
+    title: 'Passos de Gigante', rows: 5, startDew: 175, choosePlants: true, reward: null, maxLost: 2,
     intro: 'O chão treme. Algo ENORME atravessa o cemitério.', newZombie: 'brutamontes',
     tip: 'A Jabuticaba-Metralha despeja tiros. Junte-a com Hortelãs para segurar o gigante!',
     tombstones: { count: 7, minCol: 4, maxCol: 8 },
-    waves: waves([w('comum'), w('comum*2'), w('capacete parkour'), w('panela escudo'), w('brutamontes'), big('comum*5 capacete curandeiro guardachuva', { graves: 2 }),
-      w('bombeiro corredor*2'), w('panela escudo'), w('brutamontes comum'), w('parkour*2 curandeiro'), big('comum*6 brutamontes panela guardachuva*2', { graves: 2 }),
-      w('escudo bombeiro*2'), w('panela curandeiro capacete'), w('brutamontes capacete*2'),
-      big('comum*8 brutamontes*2 panela*2 escudo curandeiro bombeiro', { graves: 3, graveIds: ['comum', 'capacete', 'panela'] })],
-    { firstDelay: 30, interval: 25 })
+    waves: waves([w('comum'), w('comum'), w('comum'), w('capacete'), w('comum*2'), w('brutamontes'), big('comum*3 capacete parkour', { graves: 1 }),
+      w('escudo'), w('bombeiro comum'), w('panela'), w('brutamontes'), big('comum*4 guardachuva curandeiro', { graves: 2 }),
+      w('parkour corredor'), w('panela escudo'),
+      big('comum*5 brutamontes panela capacete', { graves: 2, graveIds: ['comum', 'capacete'] })],
+    { firstDelay: 30, interval: 26 })
   });
 
   /* ===================== MUNDO 3 — Tempestade na Feira ===================== */
   def('3-1', {
-    title: 'Chuva na Feira', rows: 5, startDew: 75, skyDew: 0.8, choosePlants: true, reward: null,
+    title: 'Chuva na Feira', rows: 5, startDew: 150, skyDew: 0.8, choosePlants: true, reward: null,
     intro: 'Barracas fechadas, chuva forte. Os zumbis querem a xepa!',
     tip: 'Na chuva o orvalho cai um pouco menos. Capriche nas Orvalheiras!',
-    waves: waves([w('comum'), w('comum*2'), w('capacete corredor'), w('escudo comum'), w('parkour capacete'), big('comum*4 panela escudo guardachuva'),
-      w('bombeiro corredor'), w('panela comum*2'), w('curandeiro escudo capacete'), w('parkour*2 guardachuva'),
-      big('comum*5 panela*2 bombeiro escudo curandeiro'), w('corredor*2 capacete*2'), w('panela*2 parkour'),
-      w('escudo guardachuva*2 curandeiro'), big('comum*7 panela*2 escudo*2 parkour*2 bombeiro curandeiro')], { firstDelay: 30, interval: 23 })
+    waves: waves([w('comum'), w('comum'), w('capacete'), w('corredor comum'), w('escudo'), w('parkour capacete'), big('comum*3 panela escudo guardachuva'),
+      w('bombeiro corredor'), w('panela comum'), w('curandeiro escudo'), w('parkour guardachuva'),
+      big('comum*4 panela bombeiro escudo curandeiro'), w('corredor*2 capacete'), w('panela parkour'),
+      big('comum*6 panela*2 escudo parkour*2 bombeiro curandeiro')], { firstDelay: 30, interval: 24 })
   });
 
   def('3-2', {
-    title: 'Barraca do Pastel', rows: 5, startDew: 75, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 2,
+    title: 'Barraca do Pastel', rows: 5, startDew: 150, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 2,
     intro: 'O cheiro de pastel atraiu até os brutamontes.',
     tip: 'Monte linhas completas: atirador, barreira e algo que exploda.',
-    waves: waves([w('comum'), w('comum*2 capacete'), w('corredor*2'), w('panela escudo'), w('brutamontes'), big('comum*4 capacete*2 parkour guardachuva'),
-      w('bombeiro*2 escudo'), w('panela curandeiro'), w('corredor*2 parkour'), w('brutamontes escudo comum'),
-      big('comum*6 panela*2 brutamontes guardachuva'), w('curandeiro capacete*2'), w('bombeiro*2 parkour*2'),
-      w('panela*2 escudo'), w('brutamontes guardachuva*2 corredor'),
-      big('comum*8 brutamontes panela*2 escudo*2 curandeiro bombeiro*2')], { firstDelay: 30, interval: 23 })
+    waves: waves([w('comum'), w('comum'), w('capacete'), w('corredor comum'), w('panela'), w('brutamontes'), big('comum*3 capacete parkour guardachuva'),
+      w('bombeiro escudo'), w('panela curandeiro'), w('corredor*2 parkour'), w('brutamontes'),
+      big('comum*4 panela guardachuva bombeiro'), w('curandeiro capacete'), w('bombeiro parkour'),
+      big('comum*5 brutamontes panela escudo curandeiro')], { firstDelay: 30, interval: 24 })
   });
 
   def('3-3', mix({
     title: 'Esteira da Feira', rows: 5, startDew: 0, reward: null, maxLost: 3,
     intro: 'Sem orvalho! As plantas chegam de graça pela esteira do feirante.',
     tip: 'Esteira: as plantas chegam sozinhas e de graça. Não deixe a esteira encher!',
-    conveyor: { plants: { milho: 3, coco: 2, roma: 1 }, interval: 4.4, max: 9, first: 1.2 },
-    waves: waves([w('comum*2'), w('capacete corredor'), w('escudo comum'), w('panela comum'), big('comum*4 parkour capacete*2'),
-      w('guardachuva escudo'), w('bombeiro corredor'), w('panela curandeiro'), w('brutamontes'),
-      big('comum*5 panela*2 escudo guardachuva bombeiro'), w('parkour*2 corredor*2'), w('curandeiro panela*2'),
-      big('comum*7 brutamontes panela*2 escudo*2 parkour curandeiro')], { firstDelay: 20, interval: 24 })
-  }, BELT));
+    conveyor: { plants: BELT_WEIGHTS, sequence: BELT_SEQ, fastCount: 5, fastInterval: 2.6, interval: 9, max: 9, first: 1.2 },
+    waves: waves([w('comum*2'), w('capacete corredor'), w('escudo comum'), w('panela comum'), big('comum*5 parkour capacete*2'),
+      w('guardachuva escudo'), w('bombeiro corredor*2'), w('panela curandeiro'), w('brutamontes'),
+      big('comum*6 panela*2 escudo guardachuva bombeiro'), w('parkour*2 corredor*2'), w('brutamontes curandeiro panela'),
+      big('comum*8 brutamontes*2 panela*2 escudo*2 parkour curandeiro')], { firstDelay: 20, interval: 22 })
+  }));
 
   def('3-4', {
-    title: 'Relâmpagos e Lonas', rows: 5, startDew: 75, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 2,
+    title: 'Relâmpagos e Lonas', rows: 5, startDew: 150, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 2,
     intro: 'Cada relâmpago revela mais zumbis entre as barracas.',
     tip: 'Guarda-chuvas e escudos juntos? Misture tiros retos com ataques em arco.',
-    waves: waves([w('comum'), w('comum*2 escudo'), w('guardachuva corredor'), w('panela*2'), w('parkour bombeiro'), big('comum*5 escudo guardachuva*2 curandeiro'),
-      w('brutamontes comum'), w('panela escudo*2'), w('bombeiro*2 parkour'), w('curandeiro guardachuva*2'),
-      big('comum*6 brutamontes panela*2 escudo*2'), w('corredor*3 parkour'), w('panela*2 curandeiro'), w('brutamontes bombeiro*2'),
-      w('guardachuva*2 escudo*2'), big('comum*8 brutamontes panela*2 guardachuva*2 escudo curandeiro*2 bombeiro')], { firstDelay: 30, interval: 23 })
+    waves: waves([w('comum'), w('comum'), w('escudo'), w('guardachuva corredor'), w('panela'), w('parkour bombeiro'), big('comum*3 escudo guardachuva curandeiro'),
+      w('brutamontes'), w('panela escudo'), w('bombeiro parkour'), w('curandeiro guardachuva'),
+      big('comum*4 brutamontes escudo'), w('corredor*2 parkour'), w('panela curandeiro'), w('panela parkour'),
+      big('comum*5 brutamontes panela escudo curandeiro')], { firstDelay: 30, interval: 25 })
   });
 
   def('3-5', {
-    title: 'Caos no Mercadão', rows: 5, startDew: 100, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 3,
+    title: 'Caos no Mercadão', rows: 5, startDew: 150, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 3,
     intro: 'Todos os zumbis da cidade vieram de uma vez. Boa sorte!',
     tip: 'Fase difícil: guarde Romãs e Pimentas para as grandes hordas.',
-    waves: waves([w('comum'), w('comum*2 capacete'), w('corredor*2 parkour'), w('panela*2 escudo'), w('brutamontes guardachuva'), big('comum*5 panela*2 escudo*2 curandeiro'),
-      w('bombeiro*2 parkour*2'), w('panela*2 guardachuva*2'), w('brutamontes curandeiro*2'), w('escudo*2 corredor*2'),
-      big('comum*7 brutamontes panela*2 bombeiro*2 guardachuva'), w('parkour*2 curandeiro*2'), w('panela*2 escudo*2'),
-      w('brutamontes comum*2'), w('bombeiro*2 guardachuva*2 corredor*2'), big('comum*8 brutamontes panela*2 escudo*2 parkour*2'),
-      w('curandeiro*2 panela*2'), w('brutamontes guardachuva*2 escudo*2'),
-      big('comum*10 brutamontes*2 panela*2 escudo*2 curandeiro*2 bombeiro*2 guardachuva*2')], { firstDelay: 30, interval: 22, minInterval: 13 })
+    waves: waves([w('comum'), w('comum'), w('capacete'), w('corredor comum'), w('panela'), w('escudo comum'), big('comum*3 capacete parkour'),
+      w('brutamontes'), w('bombeiro parkour'), w('panela guardachuva escudo'), big('comum*4 brutamontes panela'),
+      w('parkour curandeiro'), w('panela escudo'), w('guardachuva bombeiro'), big('comum*5 capacete panela escudo curandeiro'),
+      w('panela parkour corredor'),
+      big('comum*5 brutamontes panela escudo guardachuva')], { firstDelay: 30, interval: 24, minInterval: 14 })
   });
 
   def('3-6', {
     title: 'O Desfile do Rei Momo', rows: 5, startDew: 150, skyDew: 0.8, choosePlants: true, reward: null, maxLost: 4, boss: true,
     intro: 'Tambores ao longe... o Rei Momo Zumbi veio em seu carro alegórico!', newZombie: 'reimomo',
-    tip: 'O Rei chega na 3ª onda e esmaga tudo nas duas últimas colunas: plante só até a 7ª!',
-    waves: waves([w('comum*2 capacete'), w('corredor escudo panela'),
-      w('reimomo', { delay: 24, message: 'O Rei Momo chegou!' }),
-      w('comum*2 capacete'), w('panela escudo'), big('comum*4 parkour*2 guardachuva curandeiro'),
-      w('bombeiro corredor*2'), w('brutamontes comum*2'), w('panela*2 escudo curandeiro'),
-      big('comum*6 panela*2 brutamontes guardachuva bombeiro'), w('parkour*2 corredor*2'), w('panela*2 curandeiro*2'),
-      big('comum*8 brutamontes panela*2 escudo*2 guardachuva*2 bombeiro')],
-    { firstDelay: 30, interval: 26, minInterval: 16 })
+    tip: 'O Rei chega depois da 1ª grande horda e esmaga tudo nas duas últimas colunas: plante só até a 7ª!',
+    waves: waves([w('comum'), w('comum*2'), w('capacete'), w('corredor escudo'), w('panela comum'), big('comum*3 parkour capacete guardachuva'),
+      w('reimomo', { delay: 22, message: 'O Rei Momo chegou!' }),
+      w('bombeiro'), w('panela escudo'), big('comum*4 capacete'),
+      w('parkour corredor'),
+      big('comum*4 escudo guardachuva')],
+    { firstDelay: 30, interval: 28, minInterval: 18 })
   });
 
   /* ===================== Sobrevivência sem fim ===================== */
@@ -505,8 +472,8 @@
     rows: 5, startDew: 150, choosePlants: true, seedSlots: 8, reward: null,
     intro: 'Hordas sem fim, cada vez mais fortes. Quantas ondas você aguenta?',
     tip: 'Sobrevivência: a cada 5 ondas vem uma grande horda. Boa sorte!',
-    waves: { mode: 'gen', budget: 2, growth: 0.85, bigEvery: 5, bigMult: 2.2, maxPerWave: 40,
-      firstDelay: 22, interval: 24, minInterval: 13, decay: 0.97,
+    waves: { mode: 'gen', budget: 1.5, growth: 0.75, bigEvery: 5, bigMult: 1.8, maxPerWave: 40,
+      firstDelay: 28, interval: 27, minInterval: 16, decay: 0.98,
       pool: { comum: 10, capacete: { weight: 6, from: 2 }, corredor: { weight: 4, from: 4 }, escudo: { weight: 3, from: 6 },
         panela: { weight: 3, from: 8 }, parkour: { weight: 4, from: 10 }, guardachuva: { weight: 3, from: 12 },
         bombeiro: { weight: 3, from: 14 }, curandeiro: { weight: 2, from: 16 }, brutamontes: { weight: 1.5, from: 19 } } }
