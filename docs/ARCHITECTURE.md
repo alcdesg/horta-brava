@@ -138,8 +138,9 @@ title ──► map ──► (seeds) ──► battle ──► result ──�
   (ou `'title'` se `map` não existir).
 - **Reiniciar**: a batalha refaz `go('battle', mesmosParams)`.
 - **Fim**: a batalha chama `HB.engine.go('result', r)` com
-  `r = { levelId, won, stars, prevStars, reward (id planta|null), newPlant (bool), stats, survival: {waves}|null, plants }`.
-  `stats = { plantsPlaced, plantsLost, mowersUsed, zombiesKilled, dewCollected, shovelUsed, time }`.
+  `r = { levelId, won, stars, prevStars, reward (id planta|null), newPlant (bool), stats, survival: {waves, prevBest}|null, plants }`.
+  `stats = { plantsPlaced, plantsLost, mowersUsed, zombiesKilled, dewCollected, shovelUsed, time }` (`time` preenchido na vitória e na derrota;
+  `survival.prevBest` = recorde antes desta partida, pois a batalha grava o novo recorde antes do resultado).
   O progresso **já foi salvo** pela batalha (estrelas, planta desbloqueada, recorde de sobrevivência).
   Para usar a batalha congelada como fundo: `HB.game.draw(ctx, { backdrop: true })` (sem HUD).
 - A batalha tem seu próprio menu de pausa (Continuar, Reiniciar, Sair para o mapa, toggles Som/Música/Coleta,
@@ -157,6 +158,14 @@ p = { id, x, y, startX, startY, dx, dy, moved (arrastou > 12px), down, duration 
 A batalha implementa: tocar cartão → selecionar; tocar tile → plantar (toque-toque); **ou** arrastar do cartão
 até o tile; tocar/arrastar sobre gotas coleta (raio 56); pá idem; teclado: `1..9` cartões, `S` pá, `F` velocidade,
 `Esc/P/Espaço` pausa. Alvos de toque ≥ 64px.
+
+No toque (`HB.input.isTouch()`): botões ganham área extra até ~46 px CSS (`Button.hitPad`; entre botões sobrepostos
+vence o mais próximo), cartões aceitam toque até 20 px abaixo, o raio das gotas cresce 20%, a pré-visualização do
+arrasto sobe 52 px acima do dedo e tocar num cartão tem prioridade sobre uma gota passando pela barra.
+
+Desempenho: o engine mede os quadros (2,5 s) e, se > 60% passam de 25 ms, baixa a resolução interna
+(`engine.dprLimit` 1,5 → 1,25 → 1). Flash branco limitado a 10 entidades/quadro; com muitas entidades tingidas,
+cada uma é redesenhada a cada 2–3 quadros (cache em `art.tinted`).
 
 ---
 
@@ -495,6 +504,8 @@ HB.LEVELS['2-1'] = {
   reward: 'bambu',                 // planta desbloqueada ao vencer (null = troféu)
   tombstones: [[1, 6], [3, 7]],    // ou { count: 5, minCol: 4, maxCol: 8 }  (bloqueiam plantio; explosões destroem)
   conveyor: { plants: { milho: 3, coco: 1, roma: 1 }, interval: 4, max: 9, first: 1.2 },  // modo esteira (custo 0)
+  //   opcionais: sequence: ['milho','coco',...] (ordem fixa dos primeiros cartões; depois sorteia por plants),
+  //   fastCount: 5, fastInterval: 2.6 (os N primeiros cartões chegam a cada fastInterval s)
   noMowers: false,                 // true = sem carrinhos
   survival: false,                 // sobrevivência: salva recorde de ondas; use waves.mode 'gen' sem count
   waves: { ... },                  // §10.2
@@ -518,6 +529,7 @@ Lista explícita:
 waves: {
   firstDelay: 18, interval: 25, minInterval: 12, decay: 0.95,   // timing automático
   earlyFraction: 0.3, minGap: 6,      // próxima onda adianta (2.5 s) se o campo cair abaixo de 30% da vida da onda
+  minSpawnGap: 8,                     // ...mas nunca antes de 8 s após o último nascimento (sem hordas empilhadas)
   spread: 2, bigSpread: 5,            // espalhamento do nascimento dentro da onda (s)
   flagZombie: 'estandarte',           // entra na frente de cada grande horda (se existir; null desliga)
   list: [
@@ -615,7 +627,7 @@ art.star(ctx, x,y,r, fill, lw, n, inner)  art.sparkle(ctx, x,y,r, color)  art.de
 art.icon(ctx, nome, x,y, s, color?)   // pause play speed shovel restart home gear lock star starEmpty sound soundOff
                                       // music musicOff fullscreen back close check book map trophy flag skull plus
 art.drawCached(ctx, key, x,y,w,h, drawFn(c))   art.clearCache(prefix?)   // cache offscreen (limpo no resize)
-art.tinted(ctx, bx,by,bw,bh, [[cor, alpha], ...], drawFn(c))           // tinta só os pixels desenhados
+art.tinted(ctx, bx,by,bw,bh, [[cor, alpha], ...], drawFn(c), holder?)  // tinta só os pixels desenhados; holder = cache por entidade (core)
 ```
 
 `lw` omitido = 3px de contorno; `0` = sem contorno. Outros helpers do core para UI:

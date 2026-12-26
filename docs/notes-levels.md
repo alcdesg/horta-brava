@@ -27,13 +27,10 @@ Arquivos: `js/content/levels.js`, `js/ui/scenes.js`, `tests/levels.test.js`. Nen
 
 ### Contornos no core (sem editar o core)
 
-- **Esteira curada (3-3)**: o core sorteia por peso em `conveyor.cfg.plants`. Em `onUpdate` (que roda no mesmo passo,
-  antes de `updateConveyor`), quando `cv.t - dt <= 0` e a esteira não está cheia, troco `cfg.plants` por `{ próximoId: 1 }`
-  e ajusto `cfg.interval`. A `cfg` é copiada em `onStart` para não alterar a definição. Depois da sequência, volta a pesos.
-  Seria mais limpo um `conveyor.sequence` no core.
+- **Esteira curada (3-3)**: usa `conveyor.sequence` + `fastCount`/`fastInterval` do core (o contorno via `onUpdate` foi removido).
 - Plantas inexistentes: `HB.startLevel` filtra `level.plants` por `HB.PLANTS[id]` (o core já filtra/avisa também).
-- `stats.time` só é preenchido na vitória; na derrota a UI usa `HB.game.time`.
-- O recorde anterior da sobrevivência é guardado em `HB.lastSurvivalBest` ao iniciar (a batalha já sobrescreve o save antes do resultado).
+- `stats.time` agora é preenchido também na derrota; o recorde anterior da sobrevivência vem em `r.survival.prevBest`
+  (`HB.lastSurvivalBest` fica só como reserva).
 
 ## Cenas (`scenes.js`)
 
