@@ -1,8 +1,8 @@
 # Horta Brava 🌽🧟
 
-Jogo de defesa de linhas para o **navegador do celular**, inspirado em *Plants vs. Zombies*, mas com arte, nomes e
-fases originais. Toda a arte é desenhada no canvas por código, e os sons são sintetizados (sem arquivos externos).
-Não precisa instalar nada e funciona offline.
+Jogo original de defesa de linhas (*lane defense*) para o **navegador do celular**, com arte, nomes, personagens e
+fases próprios. Toda a arte é desenhada no canvas por código, e os sons são sintetizados (sem arquivos externos).
+Não precisa instalar nada; depois de entrar na conta, dá para jogar mesmo sem internet.
 
 - **22 fases** em 3 mundos: *Quintal ao Sol*, *Noite de Lua Cheia* (pouco orvalho, lápides) e *Tempestade na Feira*
   (chuva, relâmpagos, esteira e o chefe **Rei Momo Zumbi**). Depois da 1-8, libera o modo **Sobrevivência**, com ondas
@@ -12,7 +12,36 @@ Não precisa instalar nada e funciona offline.
   Jabuticaba-Metralha e Cebola-Fedida.
 - **12 zumbis e um chefe**, como Capacete de Obra, Panela-de-Pressão, Parkour, Tampa-de-Lixo, Guarda-Chuva,
   Mineiro-Dinamite, Benzedeiro e Brutamontes (que arremessa o Zumbi Mirim).
-- Almanaque, até 3 estrelas por fase e progresso salvo no aparelho.
+- Almanaque, até 3 estrelas por fase, contas com progresso salvo na nuvem e ranking entre amigos.
+
+## Contas e progresso na nuvem
+
+Para jogar é preciso ter uma conta: cada amigo cria a sua com **apelido e senha** (sem e-mail) na primeira tela.
+O progresso (estrelas, plantas ganhas, recorde da Sobrevivência) fica salvo **na nuvem** e vale em qualquer
+aparelho — é só entrar com o mesmo apelido. Há um **Ranking** entre os jogadores, e em *Opções → Minha conta* dá
+para trocar o nome e o avatar, sincronizar, sair ou excluir a conta.
+
+- Vários amigos podem usar o mesmo celular: cada conta tem seu próprio cache local, sem misturar progresso.
+- Sem internet, o jogo continua com o progresso guardado no aparelho e envia tudo quando a conexão voltar
+  (o indicador no título mostra *Sincronizado*, *Salvando…*, *Pendente* ou *Offline*). Ao entrar de novo, o que
+  está no servidor e no aparelho é mesclado (vale o maior número de estrelas de cada fase).
+- Som, música e outras opções ficam só no aparelho. O progresso de antes das contas passa para a primeira conta
+  criada ou logada naquele aparelho.
+- Não dá para recuperar senha esquecida (não há e-mail). Guarde bem a sua.
+
+O servidor fica num **schema separado** (`hortabrava`) dentro de um projeto Supabase já existente, sem tocar nas
+outras tabelas dele. O jogo só fala com funções RPC próprias, usando a chave pública (publicável) do projeto:
+
+| Função | O que faz |
+|---|---|
+| `hb_register(p_username, p_password, p_display_name, p_avatar)` | cria a conta e devolve `{ token, player }` |
+| `hb_login(p_username, p_password)` | entra (apelido sem diferenciar maiúsculas); limita tentativas erradas |
+| `hb_me(p_token)` | jogador logado com o progresso |
+| `hb_save_progress(p_token, p_progress, p_display_name, p_avatar)` | salva o progresso (≤ 32 KB) e calcula estrelas/fases/recorde |
+| `hb_leaderboard(p_limit)` | ranking (até 100) |
+| `hb_logout(p_token)` / `hb_delete_account(p_token, p_password)` | encerra a sessão / exclui a conta |
+
+Detalhes do módulo em `docs/ARCHITECTURE.md` (§11b, `js/core/cloud.js`).
 
 ## Como jogar no celular
 
@@ -52,7 +81,8 @@ Não tem build nem dependências:
    *Adicionar à tela inicial* para abrir em tela cheia.
 
 O jogo usa só caminhos relativos e não depende de service worker. Se o `localStorage` estiver bloqueado (por
-exemplo, num iframe), ele continua funcionando e guarda o progresso só na memória.
+exemplo, num iframe), ele continua funcionando, mas sem cache offline. Se o servidor não puder ser acessado, a
+tela de login mostra "Sem conexão com o servidor" e o botão *Tentar de novo*.
 
 ## Estrutura
 
@@ -60,17 +90,19 @@ exemplo, num iframe), ele continua funcionando e guarda o progresso só na memó
 index.html            página única; carrega os scripts em ordem (sem módulos, funciona via file://)
 css/style.css         layout em tela cheia, aviso de "gire o celular"
 js/core/              engine (laço fixo 60 Hz, letterbox 1280×720, qualidade adaptativa), input (toque/mouse),
-                      save (localStorage tolerante a falhas), áudio sintetizado, helpers de arte e utilidades
+                      save (localStorage tolerante a falhas), cloud (contas e sincronização), áudio, arte e utilidades
 js/game/              battle.js (simulação e HUD da batalha), waves.js (diretor de ondas), fx.js (partículas)
 js/content/           plants.js, zombies.js e levels.js (conteúdo e balanceamento)
-js/ui/                widgets.js (botões, painéis) e scenes.js (título, mapa, sementes, almanaque, opções, resultado)
+js/ui/                widgets.js (botões, painéis), scenes.js (título, mapa, sementes, almanaque, opções, resultado)
+                      e account.js (login/criar conta, ranking, minha conta; formulário HTML sobre o canvas)
 docs/                 ARCHITECTURE.md (contrato entre os módulos), DESIGN.md, BALANCE.md e notas por área
 tests/                testes automatizados com Playwright
 ```
 
 ## Testes
 
-Os testes usam Node e Playwright com Chromium, abrindo o `index.html` direto do disco:
+Os testes usam Node e Playwright com Chromium, abrindo o `index.html` direto do disco. Os testes de jogo desligam
+as contas (`window.HB_CLOUD_DISABLED = true`, ver `tests/nocloud.js`) e abrem direto no título:
 
 ```sh
 node tests/smoke.js            # fumaça: todas as cenas, sem erros de console
@@ -79,6 +111,8 @@ node tests/zombies.test.js     # comportamento de cada zumbi e do chefe
 node tests/levels.test.js      # validação das 22 fases, tutorial, esteira, durações
 node tests/audiofx.test.js     # áudio e efeitos
 node tests/e2e.test.js         # jogo completo com toque em celulares emulados (iPhone SE, Pixel 7)
+node tests/cloud.test.js       # contas na nuvem com servidor simulado (login, mescla, offline, ranking...)
+node tests/cloud.test.js --live   # o mesmo no servidor real: cria uma conta qa_*, joga e a exclui no fim
 node tests/balance/bot.js --levels 1-1,2-3 --seeds 1,2   # bot que joga as fases (balanceamento)
 ```
 

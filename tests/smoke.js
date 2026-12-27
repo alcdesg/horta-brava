@@ -32,7 +32,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png
 const frames = (page, ms) => page.waitForTimeout(ms || 120);
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = require('./nocloud')(await chromium.launch());   // sem contas na nuvem: save local
 
   /* ================= desktop ================= */
   console.log('Desktop 1280x720');

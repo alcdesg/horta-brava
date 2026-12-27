@@ -352,7 +352,7 @@ async function allLevels(browser) {
 
 (async () => {
   structural();
-  const browser = await chromium.launch();
+  const browser = require('./nocloud')(await chromium.launch());   // sem contas na nuvem: save local
   await run(browser, { viewport: { width: 1280, height: 720 } }, 'desk', false);
   await run(browser, { ...devices['iPhone 13 landscape'] }, 'phone', true);
   await allLevels(browser);

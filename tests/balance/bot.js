@@ -420,7 +420,7 @@ function runBot(o) {
   const survival = !!opt('survival', false);
   const verbose = !!opt('verbose', false);
   const conc = +opt('jobs', 4);
-  const browser = await chromium.launch();
+  const browser = require('../nocloud')(await chromium.launch());   // sem contas na nuvem: save local
   const ids = await (async () => {
     const p = await browser.newPage(); await p.goto(URL);
     await p.waitForFunction(() => window.HB && HB.engine && HB.engine.sceneName === 'title');

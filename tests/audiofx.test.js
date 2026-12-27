@@ -18,7 +18,7 @@ let failures = 0;
 function check(cond, msg) { if (!cond) { failures++; console.log('  FALHOU: ' + msg); } else console.log('  ok: ' + msg); }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = require('./nocloud')(await chromium.launch());   // sem contas na nuvem: save local
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   const errors = [];

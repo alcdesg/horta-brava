@@ -21,7 +21,14 @@
       var r = I.canvas.getBoundingClientRect();
       return { x: (cx - r.left) / r.width * CFG.W, y: (cy - r.top) / r.height * CFG.H };
     },
-    isTouch: function () { return I.lastType !== 'mouse'; }
+    isTouch: function () { return I.lastType !== 'mouse'; },
+    /** true se o alvo do evento é um campo/controle de formulário HTML (overlay de conta) */
+    isFormTarget: function (t) {
+      if (!t || t.nodeType !== 1) return false;
+      var tag = t.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'LABEL' || t.isContentEditable) return true;
+      return !!(t.closest && t.closest('.hb-form'));
+    }
   };
 
   var start = null;   // {x,y,time}
@@ -86,8 +93,8 @@
     canvas.addEventListener('pointercancel', function (e) { end(e, true); });
     canvas.addEventListener('lostpointercapture', function (e) { if (e.pointerId === I.primaryId) end(e, true); });
 
-    // bloquear gestos do navegador
-    var stop = function (e) { e.preventDefault(); };
+    // bloquear gestos do navegador (exceto nos formulários HTML de conta: lá precisa selecionar/colar texto)
+    var stop = function (e) { if (!I.isFormTarget(e.target)) e.preventDefault(); };
     canvas.addEventListener('contextmenu', stop);
     document.addEventListener('contextmenu', stop);
     document.addEventListener('gesturestart', stop, { passive: false });
@@ -98,6 +105,7 @@
 
     window.addEventListener('keydown', function (e) {
       unlockAudio();
+      if (I.isFormTarget(e.target)) return;   // digitando num campo de texto: não é atalho do jogo
       if (e.key === ' ' || e.key.indexOf('Arrow') === 0) e.preventDefault();
       dispatch('key', e.key, e);
     });

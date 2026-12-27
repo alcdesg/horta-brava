@@ -66,7 +66,7 @@ async function tapButton(page, re) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = require('./nocloud')(await chromium.launch());   // sem contas na nuvem: save local
 
   /* ============ 1. Primeira sessão no iPhone SE deitado (o menor) ============ */
   console.log('iPhone SE deitado — primeira sessão');

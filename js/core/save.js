@@ -1,6 +1,11 @@
 /* Horta Brava — save.js [core]
  * HB.save: progresso e configurações em localStorage (chave versionada), sempre com try/catch.
  * Funciona sem localStorage (fica só em memória).
+ *
+ * Modo de perfil (contas na nuvem, ver js/core/cloud.js): HB.save.enterProfileMode(sink) tira o progresso da
+ * chave do aparelho. A partir daí a chave KEY guarda só configurações/ui (e o progresso "legado" de antes das
+ * contas, até ser migrado com takeLegacyProgress()), e cada write() entrega o progresso a sink(progress), que o
+ * guarda no cache da conta logada. setProgress(p) troca o progresso inteiro (login/logout/mescla).
  */
 (function () {
   'use strict';
@@ -23,6 +28,8 @@
 
   var data = defaults();
   var storageOk = false;
+  var sink = null;        // modo de perfil: function(progress) chamada a cada write()
+  var legacy = null;      // progresso salvo no aparelho antes do modo de perfil (para migrar para a conta)
 
   function isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
   /** corrige um save corrompido/editado à mão: tipos errados voltam ao padrão, nunca lança */
@@ -68,8 +75,20 @@
     } catch (e) { data = defaults(); }
   }
   function write() {
-    try { if (window.localStorage) window.localStorage.setItem(KEY, JSON.stringify(data)); return true; }
-    catch (e) { return false; }
+    var ok = false;
+    try {
+      if (window.localStorage) {
+        var out = data;
+        if (sink) { out = { v: 1, settings: data.settings }; if (data.ui) out.ui = data.ui; if (legacy) out.progress = legacy; }
+        window.localStorage.setItem(KEY, JSON.stringify(out)); ok = true;
+      }
+    } catch (e) { ok = false; }
+    if (sink) { try { sink(data.progress); } catch (e2) { console.error(e2); } }
+    return ok;
+  }
+  function meaningful(p) {
+    if (!isObj(p)) return false;
+    return Object.keys(p.completed || {}).length > 0 || (p.unlockedPlants || []).length > 1 || (+p.survivalBest || 0) > 0;
   }
   function getPath(path) {
     if (!path) return data;
@@ -100,6 +119,22 @@
     settings: function () { return data.settings; },
     progress: function () { return data.progress; },
     onChange: function (fn) { listeners.push(fn); },
+    /** progresso padrão (cópia nova) */
+    defaultProgress: function () { return defaults().progress; },
+    /** corrige um objeto de progresso qualquer (do servidor/cache) e devolve a versão limpa */
+    sanitizeProgress: function (p) { var d = defaults(); d.progress = U.deepMerge(defaults().progress, isObj(p) ? JSON.parse(JSON.stringify(p)) : {}); return sanitize(d).progress; },
+    /** troca o progresso inteiro (sanitizado), grava e avisa os ouvintes */
+    setProgress: function (p) { data.progress = S.sanitizeProgress(p); write(); S._emit('progress'); return data.progress; },
+    /** liga o modo de perfil (ver cabeçalho). O progresso atual vira "legado" e o progresso em memória volta ao padrão. */
+    enterProfileMode: function (fn) {
+      if (sink) { sink = fn; return; }
+      legacy = meaningful(data.progress) ? data.progress : null;
+      data.progress = defaults().progress;
+      sink = fn;
+    },
+    inProfileMode: function () { return !!sink; },
+    /** devolve (e remove do aparelho) o progresso legado, se tiver algo que valha migrar; senão null */
+    takeLegacyProgress: function () { var l = legacy; legacy = null; if (l) write(); return l; },
     _emit: function (path) { for (var i = 0; i < listeners.length; i++) { try { listeners[i](path); } catch (e) { console.error(e); } } },
 
     /* ---- helpers de progresso ---- */

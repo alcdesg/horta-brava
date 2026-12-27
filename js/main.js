@@ -82,7 +82,10 @@
     var q = {};
     try { location.search.replace(/^\?/, '').split('&').forEach(function (kv) { if (kv) { var a = kv.split('='); q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || '1'); } }); } catch (e) { }
     if (q.fps) HB.save.settings().showFps = true;
-    if (q.level && HB.LEVELS[q.level]) HB.engine.start('battle', { levelId: q.level });
+    HB.bootQuery = q;
+    // só nuvem: sem conta não se chega ao título/mapa/batalha (ver js/core/cloud.js e js/ui/account.js)
+    if (HB.cloud && HB.cloud.enabled) HB.engine.start(HB.cloud.hasSessionStored() ? 'boot' : 'login');
+    else if (q.level && HB.LEVELS[q.level]) HB.engine.start('battle', { levelId: q.level });
     else HB.engine.start('title');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

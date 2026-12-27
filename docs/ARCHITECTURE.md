@@ -24,6 +24,7 @@ js/core/config.js     HB.CFG, HB.grid
 js/core/util.js       HB.util
 js/core/art.js        HB.art
 js/core/save.js       HB.save
+js/core/cloud.js      HB.cloud            (contas na nuvem; liga o "modo de perfil" do save)
 js/core/audio.js      HB.audio            [audio]
 js/core/input.js      HB.input
 js/core/engine.js     HB.engine, HB.scenes (registro)
@@ -36,6 +37,7 @@ js/content/plants.js  HB.PLANTS           [plants]
 js/content/zombies.js HB.ZOMBIES          [zombies]
 js/content/levels.js  HB.LEVELS, HB.WORLDS, HB.LEVEL_ORDER   [levels]
 js/ui/scenes.js       HB.scenes.title/map/seeds/almanac/settings/result..., HB.startLevel   [ui]
+js/ui/account.js      HB.scenes.boot/login/ranking/account, HB.form (formulário HTML), HB.accountUI
 js/main.js            HB.debug + boot (HB.engine.start('title'))
 ```
 
@@ -127,8 +129,12 @@ Durante o fade o input é ignorado. Exceções dentro de métodos de cena são c
 ### Fluxo de cenas (contrato com o especialista de UI)
 
 ```
-title ──► map ──► (seeds) ──► battle ──► result ──► map/battle/...
+(boot "Conectando…" | login) ──► title ──► map ──► (seeds) ──► battle ──► result ──► map/battle/...
+                                   ├──► ranking        └──► settings ──► account (Minha conta)
 ```
+
+Com a nuvem ligada (padrão) o boot abre `boot` se houver sessão gravada, senão `login`; `title` sem conta manda
+para `login`. Com `window.HB_CLOUD_DISABLED = true` (testes antigos, via `tests/nocloud.js`) abre direto em `title`.
 
 - **Iniciar uma fase**: `HB.engine.go('battle', { levelId: '1-4', plants: ['milho', 'orvalheira', ...] })`.
   `plants` = ids escolhidos (ordem dos cartões). Se omitido: `level.plants`; se a fase não tem `plants`, usa as
@@ -563,6 +569,47 @@ HB.save.isLevelUnlocked(id)  markZombieSeen(id)  setSurvivalBest(n)
 
 Planta inicial desbloqueada: `milho`. A batalha marca zumbis vistos (almanaque) e salva vitórias/recordes.
 
+Modo de perfil (usado pelo `HB.cloud`): `HB.save.enterProfileMode(sink)` tira o progresso da chave do aparelho
+(ela passa a guardar só `settings`/`ui` e o progresso "legado" de antes das contas); cada `write()` chama
+`sink(progress)`. Extras: `HB.save.setProgress(p)` (troca tudo, sanitizado), `defaultProgress()`,
+`sanitizeProgress(p)`, `inProfileMode()`, `takeLegacyProgress()` (devolve e remove o progresso legado, ou `null`).
+
+## 11b. Nuvem (`HB.cloud`, js/core/cloud.js)
+
+Backend: funções RPC `hb_*` num schema próprio (`hortabrava`) do projeto Supabase; o cliente só usa a chave
+publicável. `POST {BASE}/rest/v1/rpc/<fn>` com `apikey`/`Authorization: Bearer <chave>`; erros vêm como HTTP 400
+`{ message: "hb:<código>" }`. Timeout de 10 s → código `rede`.
+
+```js
+HB.cloud.enabled                    // false se window.HB_CLOUD_DISABLED
+HB.cloud.status                     // 'ok' | 'syncing' | 'pending' | 'offline'     HB.cloud.onStatus(fn(status))
+HB.cloud.player                     // { id, username, displayName, avatar, stars, levelsDone, survivalBest, updatedAt } | null
+HB.cloud.isLoggedIn()  username()  lastUsername()  isDirty()  hasSessionStored()  needsLogin (sessão expirou)
+HB.cloud.register(user, senha, nome, avatar) -> Promise<player>    // valida: apelido /^[a-z0-9_.-]{3,20}$/, senha ≥ 6
+HB.cloud.login(user, senha) -> Promise<player>
+HB.cloud.resume() -> Promise<'none'|'ok'|'offline'|'invalid'|'error'>   // boot
+HB.cloud.syncNow({ keepalive }) -> Promise<bool>    // nunca rejeita; mescla antes se ainda não mesclou nesta sessão
+HB.cloud.refresh() -> Promise<bool>                 // mescla de novo com o servidor e envia
+HB.cloud.updateProfile(nome|null, avatar|null)  logout()  deleteAccount(senha)  resetProgress()  (época +1)
+HB.cloud.leaderboard(limite<=100) -> Promise<[{ username, displayName, avatar, stars, levelsDone, survivalBest }]>
+HB.cloud.ping()  rpc(fn, args, { timeout, keepalive })  merge(servidor, local, localMaisNovo)  message(err) (pt-BR)
+HB.cloud.avatarPlant(i) -> id de planta (HB.PLANT_ORDER[i % n])    avatarCount()    localStats()
+```
+
+- Sessão em `localStorage["hortabrava.session"]` (`{ token, username, player }`), último apelido em
+  `hortabrava.lastUser`, cache de progresso por conta em `hortabrava.p.<apelido>` (`{ progress, t, dirty }`).
+- Toda gravação do `HB.save` passa pelo sink: se o JSON do progresso mudou, grava o cache, marca pendente e envia
+  após 1,5 s (debounce). Reenvio: evento `online`, a cada 30 s, e `fetch keepalive` ao esconder a aba/`pagehide`.
+  Ao voltar para a aba depois de 60 s, mescla de novo (outro aparelho pode ter jogado).
+- Mescla (login, retomada, reconexão): maior estrela por fase, união de plantas e zumbis vistos, maior recorde;
+  outros campos vêm do lado mais recente; `progress.epoch` maior vence inteiro ("Apagar progresso" com conta).
+  Se o resultado difere do servidor, é reenviado. O progresso legado do aparelho entra na primeira conta logada.
+- Envio sempre manda `p_avatar` atual (no servidor, `p_avatar` nulo viraria 31).
+
+`HB.form` (account.js): formulário HTML sobre o canvas (`F.open('right'|'center', cls) -> painel`, `F.close()`,
+`F.layout()`, `F.logicalRect()`), posicionado pelo retângulo do canvas e pelo `visualViewport` (teclado aberto).
+As cenas que o abrem chamam `F.close()` no `exit`. `HB.input` ignora atalhos/bloqueios quando o alvo é um campo.
+
 ## 12. FX (`HB.fx`) — cosmético, nunca afeta a simulação
 
 ```js
@@ -651,7 +698,9 @@ HB.debug.state() -> { scene, fps, particles, levelId, phase, result ('playing'|'
                       stats, plantList ['milho@2,1:300'], zombieList ['comum@2:840:200'] }
 ```
 
-URL: `index.html?level=1-3` entra direto na fase; `?fps=1` mostra FPS.
+URL: `index.html?level=1-3` entra direto na fase (com a nuvem, depois do login/retomada); `?fps=1` mostra FPS.
+Testes antigos desligam a nuvem com `require('./nocloud')(browser)`; `tests/cloud.test.js` cobre as contas
+(servidor simulado por `page.route`, ou `--live` contra o servidor real com conta `qa_*` descartável).
 Teste de fumaça: `node tests/smoke.js /pasta/para/screenshots` (Chromium do Playwright, abre via `file://`).
 Exemplo de simulação de balanceamento:
 

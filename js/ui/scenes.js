@@ -282,9 +282,21 @@
         btn({ x: 1180, y: 20, w: 80, h: 80, icon: 'fullscreen', style: 'wood', visible: function () { return HB.engine.canFullscreen(); }, onClick: function () { HB.engine.toggleFullscreen(); } })
       ];
       this.survBtn = this.buttons[1];
+      // conta na nuvem: cartão do jogador (abre "Minha conta") e ranking
+      var C = HB.cloud;
+      if (C && C.enabled) {
+        if (!C.isLoggedIn() || C.needsLogin) { HB.engine.go('login', { reason: C.needsLogin ? 'expired' : undefined }); return; }
+        var chip = btn({ x: 16, y: 16, w: 300, h: 84, style: 'wood', onClick: function () { HB.engine.go('account', { from: 'title' }); } });
+        chip.draw = function (ctx) { if (HB.accountUI) HB.accountUI.drawPlayerChip(ctx, this.x, this.y + (this.pressed ? 3 : 0), this.w, self.t); };
+        this.buttons.push(chip);
+        this.buttons.push(btn({ x: HB.engine.canFullscreen() ? 986 : 1080, y: 20, w: 180, h: 80, label: 'Ranking', icon: 'trophy', iconSize: 38, style: 'gold', size: 26,
+          onClick: function () { HB.engine.go('ranking', { from: 'title' }); } }));
+        if (HB.welcome) { toast(this, HB.welcome, 3); HB.welcome = null; }
+      }
     },
     update: function (dt) {
       this.t += dt; updToast(this, dt);
+      if (HB.cloud && HB.cloud.enabled && HB.cloud.needsLogin && !HB.engine.transitioning) { HB.engine.go('login', { reason: 'expired' }); return; }
       this.kick = Math.max(0, this.kick - dt * 4); this.hitT = Math.max(0, this.hitT - dt);
       for (var i = 0; i < this.drops.length; i++) { var d = this.drops[i]; d.y += d.v * dt; if (d.y > 760) { d.y = -30; d.x = 120 + Math.random() * 1040; } }
       // o Milho do título atira no zumbi de vez em quando
@@ -968,7 +980,15 @@
           visible: function () { return HB.engine.canFullscreen(); }, onClick: function () { HB.engine.toggleFullscreen(); } }),
         btn({ x: c2, y: 512, w: bw, h: 76, label: 'Apagar progresso', icon: 'close', style: 'red', size: 28, onClick: function () { self.askReset(); } })
       ];
+      if (this.cloud()) {   // com conta: três botões na última fileira (Tela cheia · Conta · Apagar progresso)
+        var b3 = 250, g3 = (cw - 3 * b3) / 2;
+        this.buttons[9].w = b3; this.buttons[9].size = 24;
+        this.buttons[10].x = cx + 2 * (b3 + g3); this.buttons[10].w = b3; this.buttons[10].size = 22;
+        this.buttons.push(btn({ x: cx + b3 + g3, y: 512, w: b3, h: 76, label: 'Minha conta', icon: 'home', style: 'blue', size: 24,
+          onClick: function () { HB.engine.go('account', { from: 'settings', settingsFrom: self.from }); } }));
+      }
     },
+    cloud: function () { return !!(HB.cloud && HB.cloud.enabled && HB.cloud.isLoggedIn()); },
     back: function () { HB.engine.go(this.from === 'map' ? 'map' : 'title'); },
     vol: function () { var v = HB.save.settings().volume; return v === undefined ? 0.8 : v; },
     setVol: function (v) {
@@ -978,12 +998,14 @@
     },
     askReset: function () {
       var self = this;
-      this.modal = { title: 'Apagar progresso?', text: 'Todas as estrelas, plantas ganhas e recordes serão perdidos. Isso não pode ser desfeito.', t: 0,
+      var withCloud = this.cloud();
+      this.modal = { title: 'Apagar progresso?', t: 0,
+        text: withCloud ? 'Todas as estrelas, plantas ganhas e recordes desta conta serão perdidos, também na nuvem. Isso não pode ser desfeito.' : 'Todas as estrelas, plantas ganhas e recordes serão perdidos. Isso não pode ser desfeito.',
         buttons: [
           btn({ x: 350, y: 440, w: 280, h: 84, label: 'Cancelar', style: 'green', size: 32, onClick: function () { self.modal = null; } }),
           btn({ x: 650, y: 440, w: 280, h: 84, label: 'Apagar', style: 'red', size: 32, onClick: function () {
-            var keep = {}; var st = HB.save.settings(); for (var k in st) keep[k] = st[k];
-            HB.save.reset(); HB.save.patch({ settings: keep });
+            if (withCloud) HB.cloud.resetProgress();
+            else { var keep = {}; var st = HB.save.settings(); for (var k in st) keep[k] = st[k]; HB.save.reset(); HB.save.patch({ settings: keep }); }
             self.modal = null; toast(self, 'Progresso apagado. Uma nova horta começa!');
           } })
         ] };
@@ -1001,7 +1023,8 @@
       var kx = VOL.x + VOL.w * v;
       art.circle(ctx, kx, VOL.y + 8 + VOL.h / 2, 22, art.vol(ctx, kx, VOL.y + 22, 22, '#fff07a'), 3);
       ui.drawAll(ctx, this.buttons);
-      var note = HB.save.available() ? 'Seu progresso fica salvo neste navegador.' : 'Atenção: este navegador não permite salvar — o progresso some ao fechar.';
+      var note = this.cloud() ? 'Progresso salvo na nuvem na conta @' + HB.cloud.username() + ' (' + (HB.accountUI ? HB.accountUI.statusText(HB.cloud.status).toLowerCase() : '') + '). Som e tela ficam neste aparelho.' :
+        HB.save.available() ? 'Seu progresso fica salvo neste navegador.' : 'Atenção: este navegador não permite salvar — o progresso some ao fechar.';
       ui.text(ctx, note, W / 2, 618, { size: 19, weight: 800, color: '#ffe9c2', maxWidth: 620 });
       ui.text(ctx, 'Horta Brava v' + HB.VERSION, W / 2, 648, { size: 17, weight: 700, color: 'rgba(255,240,210,0.75)', stroke: false });
       drawModal(ctx, this);
